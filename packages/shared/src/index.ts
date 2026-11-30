@@ -85,7 +85,12 @@ export const customThemeSchema = z.object({
 });
 
 export const readingPreferencesSchema = z.object({
-  typeface: z.enum(["literata", "sans", "atkinson", "google"]).default("literata"),
+  typeface: z.enum([
+    "literata",
+    "sans",
+    "atkinson",
+    "google",
+  ]).default("literata"),
   googleFont: z.string().trim().min(1).max(80).nullable().default(null),
   size: z.enum(["xs", "s", "m", "l", "xl"]).default("m"),
   lineSpacing: z.enum(["compact", "comfortable", "airy"]).default("comfortable"),

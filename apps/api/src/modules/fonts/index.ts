@@ -10,7 +10,10 @@ const familyQuerySchema = z.object({
 
 export const fontsModule: FastifyPluginAsync = async (fastify) => {
   fastify.get("/fonts", { preHandler: requireAuth }, async () => {
-    const [catalog, onServer] = await Promise.all([getFontCatalog(), getFamiliesOnServer()]);
+    const [catalog, onServer] = await Promise.all([
+      getFontCatalog(),
+      getFamiliesOnServer(),
+    ]);
 
     return fontCatalogSchema.parse({
       available: catalog !== null,

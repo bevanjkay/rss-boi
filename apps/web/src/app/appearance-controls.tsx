@@ -75,7 +75,9 @@ export function TypefaceOptions({ compact = false, renderExtra }: { compact?: bo
             />
             <span aria-hidden="true" className={cn("leading-none text-foreground", compact ? "text-xl" : "text-2xl")} style={{ fontFamily: typeface.stack }}>Ag</span>
             <span className="truncate text-sm text-foreground">{typeface.label}</span>
-            {compact ? null : <span className="text-xs text-muted-foreground">{typeface.hint}</span>}
+            {compact
+              ? null
+              : <span className="text-xs text-muted-foreground">{typeface.hint}</span>}
           </label>
         ))}
         {renderExtra?.(groupId)}

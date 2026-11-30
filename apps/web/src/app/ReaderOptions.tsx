@@ -40,10 +40,14 @@ function ReaderThemes() {
         const theme = getAllThemes(preferences.customThemes).find(item => item.id === id);
 
         // Keep matching the device when the pick suits the current mode; otherwise pin it.
-        if (preferences.themeMode === "system" && theme && getThemeScheme(theme) === systemScheme)
-          update(systemScheme === "dark" ? { darkTheme: id } : { lightTheme: id });
-        else
+        if (preferences.themeMode === "system" && theme && getThemeScheme(theme) === systemScheme) {
+          update(systemScheme === "dark"
+            ? { darkTheme: id }
+            : { lightTheme: id });
+        }
+        else {
           update({ theme: id, themeMode: "fixed" });
+        }
       }}
       selectedId={activeTheme.id}
       themes={getAllThemes(preferences.customThemes)}
@@ -121,7 +125,9 @@ export function ReaderOptionsButton({ variant }: { variant: "popover" | "sheet" 
           <TypefaceOptions compact renderExtra={name => <GoogleFontChoice name={name} />} />
           <SizeOptions />
           <SpacingOptions />
-          {isPopover ? <WidthOptions /> : null}
+          {isPopover
+            ? <WidthOptions />
+            : null}
           <ReaderThemes />
         </div>
         <div className="border-t border-border px-4 py-3">

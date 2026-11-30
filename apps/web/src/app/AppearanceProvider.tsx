@@ -93,7 +93,10 @@ export function AppearanceProvider({ children }: { children: React.ReactNode }) 
   }, [save]);
 
   const update = useCallback((changes: Partial<ReadingPreferences>) => {
-    const next = { ...preferencesRef.current, ...changes };
+    const next = {
+      ...preferencesRef.current,
+      ...changes,
+    };
     revisionRef.current += 1;
     preferencesRef.current = next;
     setPreferences(next);
@@ -143,7 +146,15 @@ export function AppearanceProvider({ children }: { children: React.ReactNode }) 
     setPreviewTheme,
     systemScheme,
     update,
-  }), [attachAccount, hydrate, preferences, previewTheme, saveState, systemScheme, update]);
+  }), [
+    attachAccount,
+    hydrate,
+    preferences,
+    previewTheme,
+    saveState,
+    systemScheme,
+    update,
+  ]);
 
   return <AppearanceContext value={value}>{children}</AppearanceContext>;
 }

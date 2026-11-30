@@ -25,7 +25,16 @@ function SaveStatus() {
     saving: "Saving...",
   }[saveState];
 
-  return <p aria-live="polite" className={cn("min-h-4 text-xs", saveState === "error" ? "text-warning" : "text-muted-foreground")}>{message}</p>;
+  return (
+    <p
+      aria-live="polite"
+      className={cn("min-h-4 text-xs", saveState === "error"
+        ? "text-warning"
+        : "text-muted-foreground")}
+    >
+      {message}
+    </p>
+  );
 }
 
 function GoogleFontPicker({ onClose }: { onClose: () => void }) {
@@ -60,7 +69,12 @@ function GoogleFontPicker({ onClose }: { onClose: () => void }) {
       ...matches.filter(item => item.family.toLowerCase().startsWith(search)),
       ...matches.filter(item => !item.family.toLowerCase().startsWith(search)),
     ];
-    return [{ families: ranked.slice(0, 40), title: "Results" }];
+    return [
+      {
+        families: ranked.slice(0, 40),
+        title: "Results",
+      },
+    ];
   }, [catalog, query]);
 
   const choose = async (family: string) => {
@@ -99,7 +113,9 @@ function GoogleFontPicker({ onClose }: { onClose: () => void }) {
         />
       </div>
 
-      {error ? <p className="text-sm text-destructive" role="alert">{error}</p> : null}
+      {error
+        ? <p className="text-sm text-destructive" role="alert">{error}</p>
+        : null}
 
       <div className="max-h-64 overflow-y-auto">
         {catalogQuery.isLoading
@@ -128,7 +144,9 @@ function GoogleFontPicker({ onClose }: { onClose: () => void }) {
                               >
                                 <span className="truncate">{item.family}</span>
                                 <span className="shrink-0 text-xs text-muted-foreground">
-                                  {pendingFamily === item.family ? "Loading..." : item.category.replace("-", " ")}
+                                  {pendingFamily === item.family
+                                    ? "Loading..."
+                                    : item.category.replace("-", " ")}
                                 </span>
                               </button>
                             </li>
@@ -157,11 +175,21 @@ function GoogleFontOption({ name, onOpenPicker }: { name: string; onOpenPicker: 
         checked={checked}
         className="sr-only"
         name={name}
-        onChange={() => googleFont ? update({ typeface: "google" }) : onOpenPicker()}
+        onChange={() => googleFont
+          ? update({ typeface: "google" })
+          : onOpenPicker()}
         type="radio"
         value="google"
       />
-      <span aria-hidden="true" className="text-2xl leading-none text-foreground" style={googleFont ? { fontFamily: `"${googleFont}"` } : undefined}>Ag</span>
+      <span
+        aria-hidden="true"
+        className="text-2xl leading-none text-foreground"
+        style={googleFont
+          ? { fontFamily: `"${googleFont}"` }
+          : undefined}
+      >
+        Ag
+      </span>
       <span className="truncate text-sm text-foreground">{googleFont ?? "Google Font"}</span>
       <span className="text-xs text-muted-foreground">{googleFont ? "Google Fonts" : "Choose any family"}</span>
     </label>
@@ -266,7 +294,9 @@ function ColorField({ label, onChange, value }: { label: string; onChange: (valu
           id={id}
           maxLength={7}
           onChange={(event) => {
-            const next = event.target.value.startsWith("#") ? event.target.value : `#${event.target.value}`;
+            const next = event.target.value.startsWith("#")
+              ? event.target.value
+              : `#${event.target.value}`;
             setText(next);
 
             if (HEX_COLOR.test(next))
@@ -313,7 +343,10 @@ function ThemeBuilder({ initial, onDone }: { initial: CustomTheme | null; onDone
   useEffect(() => () => setPreviewTheme(null), [setPreviewTheme]);
 
   const change = (changes: Partial<CustomTheme>) => {
-    const next = { ...draft, ...changes };
+    const next = {
+      ...draft,
+      ...changes,
+    };
     setDraft(next);
     setPreviewTheme(next);
   };
@@ -326,12 +359,16 @@ function ThemeBuilder({ initial, onDone }: { initial: CustomTheme | null; onDone
   const save = () => {
     const theme = { ...draft, name: draft.name.trim() || "My theme" };
     const customThemes = initial
-      ? preferences.customThemes.map(item => item.id === theme.id ? theme : item)
+      ? preferences.customThemes.map(item => item.id === theme.id
+          ? theme
+          : item)
       : [...preferences.customThemes, theme];
     const scheme = getThemeScheme(theme);
     const slot = preferences.themeMode === "fixed"
       ? { theme: theme.id }
-      : scheme === "dark" ? { darkTheme: theme.id } : { lightTheme: theme.id };
+      : scheme === "dark"
+        ? { darkTheme: theme.id }
+        : { lightTheme: theme.id };
 
     update({ customThemes, ...slot });
     finish();
@@ -340,7 +377,11 @@ function ThemeBuilder({ initial, onDone }: { initial: CustomTheme | null; onDone
   return (
     <div className="grid gap-5 rounded-lg border border-border bg-background/40 p-4">
       <div className="space-y-1">
-        <h3 className="text-sm font-semibold text-foreground">{initial ? `Edit ${initial.name}` : "Create a theme"}</h3>
+        <h3 className="text-sm font-semibold text-foreground">
+          {initial
+            ? `Edit ${initial.name}`
+            : "Create a theme"}
+        </h3>
         <p className="text-xs text-muted-foreground">
           The whole app shows your theme while you edit it. Surfaces, borders and secondary text are worked out from these three colours.
           {getThemeScheme(draft) !== systemScheme && preferences.themeMode === "system"
@@ -361,7 +402,15 @@ function ThemeBuilder({ initial, onDone }: { initial: CustomTheme | null; onDone
       </div>
 
       <div className="rounded-md bg-secondary/50 px-3">
-        <ContrastReadout good={check.text >= 7 ? "Excellent" : "Meets AA"} label="Text on background" poor="Too low, so RSS Boi will strengthen it" ratio={check.text} threshold={4.5} />
+        <ContrastReadout
+          good={check.text >= 7
+            ? "Excellent"
+            : "Meets AA"}
+          label="Text on background"
+          poor="Too low, so RSS Boi will strengthen it"
+          ratio={check.text}
+          threshold={4.5}
+        />
         <ContrastReadout good="Easy to see" label="Accent on background" poor="Hard to see against the background" ratio={check.accent} threshold={3} />
       </div>
 
@@ -379,16 +428,26 @@ export function ThemeSettingsCard() {
   const themes = getAllThemes(preferences.customThemes);
   const lightThemes = themes.filter(theme => getThemeScheme(theme) === "light");
   const darkThemes = themes.filter(theme => getThemeScheme(theme) === "dark");
-  const themesInUse = (preferences.themeMode === "fixed" ? [preferences.theme] : [preferences.lightTheme, preferences.darkTheme])
+  const themesInUse = (preferences.themeMode === "fixed"
+    ? [preferences.theme]
+    : [preferences.lightTheme, preferences.darkTheme])
     .map(id => themes.find(theme => theme.id === id))
     .filter(theme => theme !== undefined);
 
   const deleteTheme = (theme: CustomTheme) => {
     update({
       customThemes: preferences.customThemes.filter(item => item.id !== theme.id),
-      darkTheme: preferences.darkTheme === theme.id ? DEFAULT_DARK_THEME : preferences.darkTheme,
-      lightTheme: preferences.lightTheme === theme.id ? DEFAULT_LIGHT_THEME : preferences.lightTheme,
-      theme: preferences.theme === theme.id ? (systemScheme === "dark" ? DEFAULT_DARK_THEME : DEFAULT_LIGHT_THEME) : preferences.theme,
+      darkTheme: preferences.darkTheme === theme.id
+        ? DEFAULT_DARK_THEME
+        : preferences.darkTheme,
+      lightTheme: preferences.lightTheme === theme.id
+        ? DEFAULT_LIGHT_THEME
+        : preferences.lightTheme,
+      theme: preferences.theme === theme.id
+        ? (systemScheme === "dark"
+            ? DEFAULT_DARK_THEME
+            : DEFAULT_LIGHT_THEME)
+        : preferences.theme,
     });
   };
 
@@ -403,7 +462,9 @@ export function ThemeSettingsCard() {
           className="max-w-sm"
           label="Use"
           onChange={(themeMode) => {
-            update(themeMode === "fixed" ? { theme: activeTheme.id, themeMode } : { themeMode });
+            update(themeMode === "fixed"
+              ? { theme: activeTheme.id, themeMode }
+              : { themeMode });
           }}
           options={[
             { id: "system", label: "Match device" },
@@ -424,7 +485,11 @@ export function ThemeSettingsCard() {
         <div className="grid gap-4 sm:grid-cols-2">
           <OptionGroup
             label="Accent colour"
-            onChange={source => update({ accentColor: source === "custom" ? activeTheme.accent : null })}
+            onChange={source => update({
+              accentColor: source === "custom"
+                ? activeTheme.accent
+                : null,
+            })}
             options={[
               { id: "theme", label: "From theme" },
               { id: "custom", label: "Custom" },
@@ -491,7 +556,17 @@ export function ThemeSettingsCard() {
             : null}
 
           {editing
-            ? <ThemeBuilder initial={editing === "new" ? null : editing} key={editing === "new" ? "new" : editing.id} onDone={() => setEditing(null)} />
+            ? (
+                <ThemeBuilder
+                  initial={editing === "new"
+                    ? null
+                    : editing}
+                  key={editing === "new"
+                    ? "new"
+                    : editing.id}
+                  onDone={() => setEditing(null)}
+                />
+              )
             : null}
 
           {preferences.customThemes.length >= MAX_CUSTOM_THEMES && !editing

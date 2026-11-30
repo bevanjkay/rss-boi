@@ -9,7 +9,9 @@ import { computeEffectiveFetchTimeout, computeEffectiveInterval, getDueFeeds, se
 import { upsertFeedContent } from "./poller/upsert-entries.js";
 
 const logger = pino({
-  level: env.LOG_LEVEL ?? (env.NODE_ENV === "development" ? "debug" : "info"),
+  level: env.LOG_LEVEL ?? (env.NODE_ENV === "development"
+    ? "debug"
+    : "info"),
   name: "rss-boi-worker",
 });
 const MAX_STORED_RESPONSE_CHARS = 100_000;
@@ -56,7 +58,12 @@ async function processFeed(feedId: string) {
 
   try {
     const fetchTimeout = await computeEffectiveFetchTimeout(feed.id);
-    logger.info({ feedId: feed.id, feedUrl: feed.url, fetchTimeoutSeconds: fetchTimeout, intervalMinutes: interval }, "Refreshing feed");
+    logger.info({
+      feedId: feed.id,
+      feedUrl: feed.url,
+      fetchTimeoutSeconds: fetchTimeout,
+      intervalMinutes: interval,
+    }, "Refreshing feed");
     const response = await fetchFeed(feed, fetchTimeout, networkPolicy);
     responseStatus = response.status;
     responseContentType = response.headers.get("content-type");
@@ -139,7 +146,12 @@ async function processFeed(feedId: string) {
       data: feedUpdate,
     });
 
-    logger.info({ feedId: feed.id, itemCount: parsed.items.length, skipped: upsertResult.skipped, upserted: upsertResult.upserted }, "Feed stored successfully");
+    logger.info({
+      feedId: feed.id,
+      itemCount: parsed.items.length,
+      skipped: upsertResult.skipped,
+      upserted: upsertResult.upserted,
+    }, "Feed stored successfully");
 
     if (upsertResult.skipped > 0)
       logger.warn({ feedId: feed.id, skipped: upsertResult.skipped }, "Some feed items could not be stored");
@@ -147,11 +159,17 @@ async function processFeed(feedId: string) {
     await setNextFetch(feed.id, interval, 0);
   }
   catch (error) {
-    logger.error({ error: serializeError(error), feedId: feed.id, feedUrl: feed.url }, "Failed to refresh feed");
+    logger.error({
+      error: serializeError(error),
+      feedId: feed.id,
+      feedUrl: feed.url,
+    }, "Failed to refresh feed");
 
     const feedUpdate: Prisma.FeedUpdateInput = {
       lastFetchedAt: new Date(),
-      lastError: error instanceof Error ? error.message : "Unknown error",
+      lastError: error instanceof Error
+        ? error.message
+        : "Unknown error",
       lastResponseBody: responseBody,
       lastResponseContentType: responseContentType,
       lastResponseStatus: responseStatus,
@@ -210,7 +228,9 @@ async function main() {
       await tick();
     }
     catch (error) {
-      logger.error({ error: serializeError(error) }, "Worker tick failed");
+      logger.error({
+        error: serializeError(error),
+      }, "Worker tick failed");
     }
 
     if (shutdownController.signal.aborted)
@@ -233,6 +253,8 @@ for (const signal of ["SIGTERM", "SIGINT"] as const) {
 void main()
   .then(() => process.exit(0))
   .catch((error) => {
-    logger.error({ error: serializeError(error) }, "Worker crashed");
+    logger.error({
+      error: serializeError(error),
+    }, "Worker crashed");
     process.exit(1);
   });

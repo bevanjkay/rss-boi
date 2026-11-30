@@ -93,7 +93,9 @@ function serializeEntryBase(entry: SerializableEntry): EntryBaseDto {
 }
 
 function getPreviewText(html: string | null): string {
-  return html ? getPlainTextFromHtml(html).replace(/\s+/g, " ").trim() : "";
+  return html
+    ? getPlainTextFromHtml(html).replace(/\s+/g, " ").trim()
+    : "";
 }
 
 function getEntryPreview(entry: Pick<Entry, "contentHtml" | "summary">): string {

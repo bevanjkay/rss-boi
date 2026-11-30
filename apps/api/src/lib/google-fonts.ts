@@ -96,7 +96,10 @@ export async function getFontCatalog(): Promise<CatalogFamily[] | null> {
 
   try {
     const families = await catalogRequest;
-    catalogCache = { families, fetchedAt: Date.now() };
+    catalogCache = {
+      families,
+      fetchedAt: Date.now(),
+    };
     return families;
   }
   catch {
@@ -114,14 +117,22 @@ function getCssUrl(family: CatalogFamily) {
   if (!upright.length)
     return `${CSS_ORIGIN}/css2?family=${name}&display=swap`;
 
-  const regular = upright.reduce((closest, weight) => Math.abs(weight - 400) < Math.abs(closest - 400) ? weight : closest);
-  const weights = [regular, ...[600, 700].filter(weight => weight > regular && upright.includes(weight))];
+  const regular = upright.reduce((closest, weight) => Math.abs(weight - 400) < Math.abs(closest - 400)
+    ? weight
+    : closest);
+  const weights = [
+    regular,
+    ...[600, 700].filter(weight => weight > regular && upright.includes(weight)),
+  ];
   const italics = weights.filter(weight => variants.has(`${weight}i`));
 
   if (!italics.length)
     return `${CSS_ORIGIN}/css2?family=${name}:wght@${weights.join(";")}&display=swap`;
 
-  const tuples = [...weights.map(weight => `0,${weight}`), ...italics.map(weight => `1,${weight}`)];
+  const tuples = [
+    ...weights.map(weight => `0,${weight}`),
+    ...italics.map(weight => `1,${weight}`),
+  ];
   return `${CSS_ORIGIN}/css2?family=${name}:ital,wght@${tuples.join(";")}&display=swap`;
 }
 
@@ -130,7 +141,9 @@ function getCssUrl(family: CatalogFamily) {
  * `/api/fonts/files/...`. Fetched from Google once, then served from the database.
  */
 export async function getFamilyCss(familyName: string): Promise<string | null> {
-  let stored = await prisma.fontFamily.findUnique({ where: { family: familyName } });
+  let stored = await prisma.fontFamily.findUnique({
+    where: { family: familyName },
+  });
 
   if (!stored) {
     const catalog = await getFontCatalog();
@@ -152,7 +165,9 @@ export async function getFamilyCss(familyName: string): Promise<string | null> {
       throw error;
     }
 
-    const paths = [...css.matchAll(/url\((https:\/\/fonts\.gstatic\.com(\/[^)\s]+))\)/g)]
+    const paths = [
+      ...css.matchAll(/url\((https:\/\/fonts\.gstatic\.com(\/[^)\s]+))\)/g),
+    ]
       .map(match => match[2]!)
       .filter(path => FONT_FILE_PATH.test(path));
 
@@ -209,13 +224,19 @@ export async function getFontFile(path: string): Promise<{ contentType: string; 
   if (!FONT_FILE_PATH.test(path))
     return null;
 
-  const file = await prisma.fontFile.findUnique({ where: { path } });
+  const file = await prisma.fontFile.findUnique({
+    where: { path },
+  });
 
   if (!file)
     return null;
 
-  if (file.data)
-    return { contentType: file.contentType ?? "font/woff2", data: Buffer.from(file.data) };
+  if (file.data) {
+    return {
+      contentType: file.contentType ?? "font/woff2",
+      data: Buffer.from(file.data),
+    };
+  }
 
   const response = await fetchFromGoogle(`${FILE_ORIGIN}${path}`);
   const data = await readCapped(response, MAX_FONT_FILE_BYTES);
@@ -226,13 +247,20 @@ export async function getFontFile(path: string): Promise<{ contentType: string; 
   const contentType = response.headers.get("content-type") ?? "font/woff2";
   await prisma.fontFile.update({
     where: { path },
-    data: { contentType, data, fetchedAt: new Date() },
+    data: {
+      contentType,
+      data,
+      fetchedAt: new Date(),
+    },
   });
 
   return { contentType, data };
 }
 
 export async function getFamiliesOnServer() {
-  const families = await prisma.fontFamily.findMany({ select: { family: true }, orderBy: { family: "asc" } });
+  const families = await prisma.fontFamily.findMany({
+    select: { family: true },
+    orderBy: { family: "asc" },
+  });
   return families.map(item => item.family);
 }

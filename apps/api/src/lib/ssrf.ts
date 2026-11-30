@@ -45,7 +45,9 @@ function ipv4ToLong(ip: string): number {
 }
 
 function inCidr4(ip: string, base: string, bits: number): boolean {
-  const mask = bits === 0 ? 0 : (0xFFFFFFFF << (32 - bits)) >>> 0;
+  const mask = bits === 0
+    ? 0
+    : (0xFFFFFFFF << (32 - bits)) >>> 0;
   return (ipv4ToLong(ip) & mask) === (ipv4ToLong(base) & mask);
 }
 
@@ -145,13 +147,27 @@ function parseHostRule(raw: string): HostRule {
     if (net.isIP(base!) !== 4 || !Number.isInteger(bits) || bits < 0 || bits > 32)
       throw new Error(`Only IPv4 CIDR ranges are supported in allowed host entries: ${entry}`);
 
-    return { bits, kind: "cidr", port, value: base! };
+    return {
+      bits,
+      kind: "cidr",
+      port,
+      value: base!,
+    };
   }
 
-  if (net.isIP(host))
-    return { kind: "ip", port, value: host.toLowerCase() };
+  if (net.isIP(host)) {
+    return {
+      kind: "ip",
+      port,
+      value: host.toLowerCase(),
+    };
+  }
 
-  return { kind: "hostname", port, value: host.toLowerCase() };
+  return {
+    kind: "hostname",
+    port,
+    value: host.toLowerCase(),
+  };
 }
 
 export function createNetworkPolicy(options: {
@@ -197,7 +213,9 @@ function getPort(url: URL): number {
   if (url.port)
     return Number(url.port);
 
-  return url.protocol === "https:" ? 443 : 80;
+  return url.protocol === "https:"
+    ? 443
+    : 80;
 }
 
 export async function assertPublicUrl(rawUrl: string, policy: NetworkPolicy): Promise<void> {

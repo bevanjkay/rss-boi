@@ -45,11 +45,41 @@ export const PRESET_THEMES: ThemeDefinition[] = [
       "reading-foreground": "210 16% 85%",
     },
   },
-  { id: "daylight", name: "Daylight", background: "#f7f7f5", text: "#1c1e22", accent: "#b4530f" },
-  { id: "paper", name: "Paper", background: "#f3ecdf", text: "#2d2620", accent: "#a4470e" },
-  { id: "slate", name: "Slate", background: "#1d222b", text: "#dfe5ec", accent: "#f0a060" },
-  { id: "ink", name: "Ink", background: "#000000", text: "#e4e4e4", accent: "#ff8b3d" },
-  { id: "high-contrast", name: "High contrast", background: "#000000", text: "#ffffff", accent: "#ffc53d" },
+  {
+    id: "daylight",
+    name: "Daylight",
+    background: "#f7f7f5",
+    text: "#1c1e22",
+    accent: "#b4530f",
+  },
+  {
+    id: "paper",
+    name: "Paper",
+    background: "#f3ecdf",
+    text: "#2d2620",
+    accent: "#a4470e",
+  },
+  {
+    id: "slate",
+    name: "Slate",
+    background: "#1d222b",
+    text: "#dfe5ec",
+    accent: "#f0a060",
+  },
+  {
+    id: "ink",
+    name: "Ink",
+    background: "#000000",
+    text: "#e4e4e4",
+    accent: "#ff8b3d",
+  },
+  {
+    id: "high-contrast",
+    name: "High contrast",
+    background: "#000000",
+    text: "#ffffff",
+    accent: "#ffc53d",
+  },
 ];
 
 export const DEFAULT_LIGHT_THEME = "daylight";
@@ -72,11 +102,15 @@ const STATUS_TOKENS: Record<ThemeScheme, ThemeTokens> = {
 };
 
 export function getThemeScheme(theme: Pick<ThemeDefinition, "background">): ThemeScheme {
-  return lightness(theme.background) < 0.5 ? "dark" : "light";
+  return lightness(theme.background) < 0.5
+    ? "dark"
+    : "light";
 }
 
 function getAccentTokens(accent: string, background: string): ThemeTokens {
-  const onAccent = contrastRatio(accent, "#ffffff") >= contrastRatio(accent, "#111111") ? "#ffffff" : mix(background, "#000000", 0.6);
+  const onAccent = contrastRatio(accent, "#ffffff") >= contrastRatio(accent, "#111111")
+    ? "#ffffff"
+    : mix(background, "#000000", 0.6);
 
   return {
     "primary": toHslTriplet(accent),
@@ -90,10 +124,14 @@ export function deriveThemeTokens(theme: ThemeDefinition): ThemeTokens {
   const scheme = getThemeScheme(theme);
   const { accent, background } = theme;
   const isDark = scheme === "dark";
-  const step = (delta: number) => shiftLightness(background, isDark ? delta : -delta);
+  const step = (delta: number) => shiftLightness(background, isDark
+    ? delta
+    : -delta);
 
   // Light cards step towards white, so even a near-white page keeps a visible reading pane.
-  const card = isDark ? step(0.035) : mix(background, "#ffffff", 0.75);
+  const card = isDark
+    ? step(0.035)
+    : mix(background, "#ffffff", 0.75);
   const secondary = step(isDark ? 0.075 : 0.05);
   const border = step(isDark ? 0.11 : 0.11);
   const sidebar = step(isDark ? 0.015 : 0.025);
@@ -131,11 +169,17 @@ export function deriveThemeTokens(theme: ThemeDefinition): ThemeTokens {
 }
 
 export function getThemeTokens(theme: ThemeDefinition): ThemeTokens {
-  return { ...(theme.tokens ?? deriveThemeTokens(theme)), ...STATUS_TOKENS[getThemeScheme(theme)] };
+  return {
+    ...(theme.tokens ?? deriveThemeTokens(theme)),
+    ...STATUS_TOKENS[getThemeScheme(theme)],
+  };
 }
 
 export function getAllThemes(customThemes: CustomTheme[]): ThemeDefinition[] {
-  return [...PRESET_THEMES, ...customThemes];
+  return [
+    ...PRESET_THEMES,
+    ...customThemes,
+  ];
 }
 
 export function findTheme(id: string, customThemes: CustomTheme[]) {
@@ -146,8 +190,12 @@ export function findTheme(id: string, customThemes: CustomTheme[]) {
 export function resolveActiveTheme(preferences: ReadingPreferences, systemScheme: ThemeScheme): ThemeDefinition {
   const id = preferences.themeMode === "fixed"
     ? preferences.theme
-    : systemScheme === "dark" ? preferences.darkTheme : preferences.lightTheme;
-  const fallback = systemScheme === "dark" ? DEFAULT_DARK_THEME : DEFAULT_LIGHT_THEME;
+    : systemScheme === "dark"
+      ? preferences.darkTheme
+      : preferences.lightTheme;
+  const fallback = systemScheme === "dark"
+    ? DEFAULT_DARK_THEME
+    : DEFAULT_LIGHT_THEME;
 
   const theme = findTheme(id, preferences.customThemes) ?? findTheme(fallback, [])!;
 
@@ -156,7 +204,14 @@ export function resolveActiveTheme(preferences: ReadingPreferences, systemScheme
 
   const accent = preferences.accentColor;
   return theme.tokens
-    ? { ...theme, accent, tokens: { ...theme.tokens, ...getAccentTokens(accent, theme.background) } }
+    ? {
+        ...theme,
+        accent,
+        tokens: {
+          ...theme.tokens,
+          ...getAccentTokens(accent, theme.background),
+        },
+      }
     : { ...theme, accent };
 }
 

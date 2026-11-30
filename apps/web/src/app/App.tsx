@@ -149,7 +149,9 @@ function getEntryArticleHtml(entry: EntryDto) {
     return entry.contentHtml;
 
   const summary = entry.summary?.trim() || "This post was published without any article text.";
-  return summary.startsWith("<") ? summary : `<p>${summary}</p>`;
+  return summary.startsWith("<")
+    ? summary
+    : `<p>${summary}</p>`;
 }
 
 function getEntryImageHtml(entry: EntryDto) {
@@ -236,8 +238,11 @@ function getFeedLabel(subscription: SubscriptionDto) {
 
 function sortSubscriptions(subscriptions: SubscriptionDto[], feedSort: ReadingPreferences["feedSort"] = "alphabetical") {
   return [...subscriptions].sort((left, right) => {
-    if (feedSort === "unread-first" && (left.unreadCount > 0) !== (right.unreadCount > 0))
-      return left.unreadCount > 0 ? -1 : 1;
+    if (feedSort === "unread-first" && (left.unreadCount > 0) !== (right.unreadCount > 0)) {
+      return left.unreadCount > 0
+        ? -1
+        : 1;
+    }
 
     return getFeedLabel(left).localeCompare(getFeedLabel(right), undefined, { sensitivity: "base" });
   });
@@ -267,7 +272,9 @@ function readCachedJson<T>(key: string): T | null {
 
   try {
     const value = window.localStorage.getItem(key);
-    return value ? JSON.parse(value) as T : null;
+    return value
+      ? JSON.parse(value) as T
+      : null;
   }
   catch {
     return null;
@@ -316,7 +323,9 @@ function isStandaloneWebApp() {
 }
 
 function useOnlineStatus() {
-  const [isOnline, setIsOnline] = useState(() => typeof navigator === "undefined" ? true : navigator.onLine);
+  const [isOnline, setIsOnline] = useState(() => typeof navigator === "undefined"
+    ? true
+    : navigator.onLine);
 
   useEffect(() => {
     const handleOnline = () => setIsOnline(true);
@@ -417,13 +426,20 @@ function ToastItem({
 
     const timeout = window.setTimeout(onDismiss, 5000, toast.id);
     return () => window.clearTimeout(timeout);
-  }, [isPaused, onDismiss, toast.id, toast.tone]);
+  }, [
+    isPaused,
+    onDismiss,
+    toast.id,
+    toast.tone,
+  ]);
 
   return (
     <div
       className={cn(
         "toast-in pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-lg border bg-secondary py-2.5 pl-4 pr-2 text-sm text-secondary-foreground",
-        toast.tone === "error" ? "border-destructive/60" : "border-border",
+        toast.tone === "error"
+          ? "border-destructive/60"
+          : "border-border",
       )}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget))
@@ -459,7 +475,10 @@ function ToastProvider({ children }: { children: React.ReactNode }) {
     nextIdRef.current += 1;
     const id = nextIdRef.current;
 
-    setToasts(current => [...current.slice(-2), { id, message, tone }]);
+    setToasts(current => [
+      ...current.slice(-2),
+      { id, message, tone },
+    ]);
   }, []);
 
   return (
@@ -477,7 +496,9 @@ function ToastProvider({ children }: { children: React.ReactNode }) {
 }
 
 function getErrorMessage(error: unknown, fallback: string) {
-  return error instanceof Error ? error.message : fallback;
+  return error instanceof Error
+    ? error.message
+    : fallback;
 }
 
 function getQueryErrorMessage(error: unknown, isOnline: boolean) {
@@ -491,7 +512,9 @@ function getCurrentPageTitle(pathname: string, subscriptions: SubscriptionDto[])
   if (pathname.startsWith("/feeds/")) {
     const feedId = pathname.replace("/feeds/", "");
     const subscription = subscriptions.find(item => item.feed.id === feedId);
-    return subscription ? getFeedLabel(subscription) : "Feed";
+    return subscription
+      ? getFeedLabel(subscription)
+      : "Feed";
   }
 
   if (pathname === "/today")
@@ -552,7 +575,9 @@ function BadgeSetupNotice({
           <p className="text-muted-foreground">{body}</p>
         </div>
       </div>
-      {action ? <div className="shrink-0">{action}</div> : null}
+      {action
+        ? <div className="shrink-0">{action}</div>
+        : null}
     </div>
   );
 }
@@ -586,12 +611,16 @@ function EmptyState({
     <div className="flex flex-col items-center justify-center gap-3 px-4 py-12 text-center">
       {showBoi
         ? <BoiTile className="boi-settle mb-1" size={88} />
-        : Icon ? <Icon className="h-8 w-8 text-muted-foreground/60" /> : null}
+        : Icon
+          ? <Icon className="h-8 w-8 text-muted-foreground/60" />
+          : null}
       <div className="max-w-xs space-y-1">
         <h3 className="font-semibold text-foreground">{title}</h3>
         <p className="text-sm text-muted-foreground">{body}</p>
       </div>
-      {action ? <div className="mt-1">{action}</div> : null}
+      {action
+        ? <div className="mt-1">{action}</div>
+        : null}
     </div>
   );
 }
@@ -723,13 +752,34 @@ function MobileNavLink({
 }
 
 const KEYBOARD_SHORTCUTS: [keys: string[], description: string][] = [
-  [["j"], "Next article"],
-  [["k"], "Previous article"],
-  [["m"], "Mark read or unread"],
-  [["o"], "Open the original post"],
-  [["Shift", "A"], "Mark all as read (press twice)"],
-  [["Esc"], "Close the article"],
-  [["?"], "Show this list"],
+  [
+    ["j"],
+    "Next article",
+  ],
+  [
+    ["k"],
+    "Previous article",
+  ],
+  [
+    ["m"],
+    "Mark read or unread",
+  ],
+  [
+    ["o"],
+    "Open the original post",
+  ],
+  [
+    ["Shift", "A"],
+    "Mark all as read (press twice)",
+  ],
+  [
+    ["Esc"],
+    "Close the article",
+  ],
+  [
+    ["?"],
+    "Show this list",
+  ],
 ];
 
 function KeyboardShortcutsToggle() {
@@ -848,7 +898,9 @@ function AppShell({
       );
 
   useEffect(() => {
-    document.title = `${unreadCount > 0 ? `(${unreadCount}) ` : ""}${currentPageTitle} · RSS Boi`;
+    document.title = `${unreadCount > 0
+      ? `(${unreadCount}) `
+      : ""}${currentPageTitle} · RSS Boi`;
   }, [currentPageTitle, unreadCount]);
 
   useEffect(() => {
@@ -1007,9 +1059,13 @@ function PageHeader({
     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
       <div className="min-w-0 space-y-1 break-words">
         <h1 className="hidden text-2xl font-semibold tracking-tight lg:block">{title}</h1>
-        {description ? <p className="text-sm text-muted-foreground">{description}</p> : null}
+        {description
+          ? <p className="text-sm text-muted-foreground">{description}</p>
+          : null}
       </div>
-      {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+      {actions
+        ? <div className="flex flex-wrap items-center gap-2">{actions}</div>
+        : null}
     </div>
   );
 }
@@ -1060,7 +1116,9 @@ const EntryListRow = memo(({
           )}
           id={titleId}
         >
-          {entry.isRead ? null : <span className="sr-only">Unread: </span>}
+          {entry.isRead
+            ? null
+            : <span className="sr-only">Unread: </span>}
           {getEntryLabel(entry)}
         </span>
       </span>
@@ -1249,13 +1307,21 @@ function EntryDetailPanel({
   // DOMPurify over a full article is expensive. Memoize on the article source
   // rather than the entry object: a read/unread toggle replaces the object but
   // leaves the content untouched, and useMemo compares string deps by value.
-  const articleSource = entry ? getEntryArticleHtml(entry) : null;
+  const articleSource = entry
+    ? getEntryArticleHtml(entry)
+    : null;
   const articleHtml = useMemo(
-    () => articleSource === null ? null : sanitizeArticleHtml(articleSource),
+    () => articleSource === null
+      ? null
+      : sanitizeArticleHtml(articleSource),
     [articleSource],
   );
-  const imageHtml = entry ? getEntryImageHtml(entry) : null;
-  const imageSources = useMemo(() => imageHtml ? getImageSourcesFromHtml(imageHtml) : [], [imageHtml]);
+  const imageHtml = entry
+    ? getEntryImageHtml(entry)
+    : null;
+  const imageSources = useMemo(() => imageHtml
+    ? getImageSourcesFromHtml(imageHtml)
+    : [], [imageHtml]);
   const getRenderedImageSources = useCallback(() => {
     const renderedSources = Array.from(articleContentRef.current?.querySelectorAll("img") ?? [])
       .map(image => image.currentSrc || image.src)
@@ -1281,7 +1347,9 @@ function EntryDetailPanel({
     }
     catch (downloadError) {
       showToast(
-        getErrorMessage(downloadError, kind === "images" ? "Couldn't download the post's images." : "Couldn't create a PDF of this post."),
+        getErrorMessage(downloadError, kind === "images"
+          ? "Couldn't download the post's images."
+          : "Couldn't create a PDF of this post."),
         "error",
       );
     }
@@ -1417,13 +1485,17 @@ function EntryDetailPanel({
                             : null}
                           <Button disabled={activeDownload !== null} onClick={() => void handleDownload("pdf")} size="sm" variant="ghost">
                             <FileText className="h-4 w-4" />
-                            {activeDownload === "pdf" ? "Preparing PDF..." : "Save as PDF"}
+                            {activeDownload === "pdf"
+                              ? "Preparing PDF..."
+                              : "Save as PDF"}
                           </Button>
                           {imageSources.length > 0
                             ? (
                                 <Button disabled={activeDownload !== null} onClick={() => void handleDownload("images")} size="sm" variant="ghost">
                                   <Download className="h-4 w-4" />
-                                  {activeDownload === "images" ? "Preparing images..." : "Download images"}
+                                  {activeDownload === "images"
+                                    ? "Preparing images..."
+                                    : "Download images"}
                                 </Button>
                               )
                             : null}
@@ -1763,8 +1835,12 @@ function LoginPage() {
     mutationFn: () => api.login(email, password),
     onSuccess: async () => {
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["session"] }),
-        queryClient.invalidateQueries({ queryKey: ["subscriptions"] }),
+        queryClient.invalidateQueries({
+          queryKey: ["session"],
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ["subscriptions"],
+        }),
       ]);
       navigate("/");
     },
@@ -1824,10 +1900,19 @@ function SetupPage() {
   const [defaultPollMinutes, setDefaultPollMinutes] = useState("30");
   const passwordsMatch = !confirmPassword || password === confirmPassword;
   const setupMutation = useMutation({
-    mutationFn: () => api.setup({ defaultPollMinutes: Number(defaultPollMinutes), email, instanceName, password }),
+    mutationFn: () => api.setup({
+      defaultPollMinutes: Number(defaultPollMinutes),
+      email,
+      instanceName,
+      password,
+    }),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["setup-status"] });
-      await queryClient.invalidateQueries({ queryKey: ["session"] });
+      await queryClient.invalidateQueries({
+        queryKey: ["setup-status"],
+      });
+      await queryClient.invalidateQueries({
+        queryKey: ["session"],
+      });
       navigate("/feeds");
     },
   });
@@ -1947,8 +2032,12 @@ function SubscriptionForm({
       const input = {
         displayName: displayName || null,
         includeInAggregateViews,
-        overrideFetchTimeoutSeconds: overrideFetchTimeoutSeconds === "" ? null : overrideFetchTimeoutSeconds,
-        overridePollMinutes: overridePollMinutes === "" ? null : overridePollMinutes,
+        overrideFetchTimeoutSeconds: overrideFetchTimeoutSeconds === ""
+          ? null
+          : overrideFetchTimeoutSeconds,
+        overridePollMinutes: overridePollMinutes === ""
+          ? null
+          : overridePollMinutes,
         url,
       };
 
@@ -1968,8 +2057,12 @@ function SubscriptionForm({
         ? `Saved changes to ${getFeedLabel(saved)}.`
         : `Added ${getFeedLabel(saved)}. New posts will appear once it's checked.`);
       onSaved?.();
-      await queryClient.invalidateQueries({ queryKey: ["subscriptions"] });
-      await queryClient.invalidateQueries({ queryKey: ["entries"] });
+      await queryClient.invalidateQueries({
+        queryKey: ["subscriptions"],
+      });
+      await queryClient.invalidateQueries({
+        queryKey: ["entries"],
+      });
     },
   });
 
@@ -2015,7 +2108,9 @@ function SubscriptionForm({
                 id={`${id}-interval`}
                 inputMode="numeric"
                 min={5}
-                onChange={event => setOverridePollMinutes(event.target.value ? Number(event.target.value) : "")}
+                onChange={event => setOverridePollMinutes(event.target.value
+                  ? Number(event.target.value)
+                  : "")}
                 placeholder="Use the default"
                 type="number"
                 value={overridePollMinutes}
@@ -2028,7 +2123,9 @@ function SubscriptionForm({
                 inputMode="numeric"
                 max={60}
                 min={5}
-                onChange={event => setOverrideFetchTimeoutSeconds(event.target.value ? Number(event.target.value) : "")}
+                onChange={event => setOverrideFetchTimeoutSeconds(event.target.value
+                  ? Number(event.target.value)
+                  : "")}
                 placeholder="Default (15)"
                 type="number"
                 value={overrideFetchTimeoutSeconds}
@@ -2116,7 +2213,10 @@ function SubscriptionsPage() {
                       >
                         <div className="flex min-w-0 flex-col gap-0.5">
                           <span className="truncate font-medium text-foreground">{getFeedLabel(subscription)}</span>
-                          <span className={cn("truncate text-xs", isFeedFailing(subscription) ? "text-destructive" : "text-muted-foreground")}>
+                          <span className={cn("truncate text-xs", isFeedFailing(subscription)
+                            ? "text-destructive"
+                            : "text-muted-foreground")}
+                          >
                             {health.detail}
                           </span>
                         </div>
@@ -2191,7 +2291,11 @@ function FeedsPage() {
       if (!query)
         return true;
 
-      return [getFeedLabel(subscription), subscription.feed.title, subscription.feed.url]
+      return [
+        getFeedLabel(subscription),
+        subscription.feed.title,
+        subscription.feed.url,
+      ]
         .some(value => value?.toLowerCase().includes(query));
     });
   }, [search, showFailingOnly, sortedSubscriptions]);
@@ -2203,8 +2307,12 @@ function FeedsPage() {
     },
     onSuccess: async (_, subscription) => {
       showToast(`Removed ${getFeedLabel(subscription)}.`);
-      await queryClient.invalidateQueries({ queryKey: ["subscriptions"] });
-      await queryClient.invalidateQueries({ queryKey: ["entries"] });
+      await queryClient.invalidateQueries({
+        queryKey: ["subscriptions"],
+      });
+      await queryClient.invalidateQueries({
+        queryKey: ["entries"],
+      });
     },
   });
 
@@ -2215,8 +2323,12 @@ function FeedsPage() {
     },
     onSuccess: async (_, subscription) => {
       showToast(`Checking ${getFeedLabel(subscription)} for new posts.`);
-      await queryClient.invalidateQueries({ queryKey: ["subscriptions"] });
-      await queryClient.invalidateQueries({ queryKey: ["entries"] });
+      await queryClient.invalidateQueries({
+        queryKey: ["subscriptions"],
+      });
+      await queryClient.invalidateQueries({
+        queryKey: ["entries"],
+      });
     },
   });
   const exportMutation = useMutation({
@@ -2229,7 +2341,9 @@ function FeedsPage() {
       const timestamp = new Date().toISOString().slice(0, 10);
 
       downloadBlob(blob, `rss-boi-feeds-${timestamp}.json`);
-      showToast(`Exported ${payload.subscriptions.length} feed${payload.subscriptions.length === 1 ? "" : "s"}.`);
+      showToast(`Exported ${payload.subscriptions.length} feed${payload.subscriptions.length === 1
+        ? ""
+        : "s"}.`);
     },
   });
   const importMutation = useMutation({
@@ -2239,8 +2353,12 @@ function FeedsPage() {
     },
     onSuccess: async (result) => {
       showToast(`Imported feeds: ${result.created} added, ${result.updated} updated.`);
-      await queryClient.invalidateQueries({ queryKey: ["subscriptions"] });
-      await queryClient.invalidateQueries({ queryKey: ["entries"] });
+      await queryClient.invalidateQueries({
+        queryKey: ["subscriptions"],
+      });
+      await queryClient.invalidateQueries({
+        queryKey: ["entries"],
+      });
     },
   });
 
@@ -2340,7 +2458,9 @@ function FeedsPage() {
                 variant={showFailingOnly ? "default" : "outline"}
               >
                 <AlertCircle className="h-3.5 w-3.5" />
-                {failingCount > 0 ? `Errors only (${failingCount})` : "Errors only"}
+                {failingCount > 0
+                  ? `Errors only (${failingCount})`
+                  : "Errors only"}
               </Button>
             </div>
 
@@ -2454,7 +2574,9 @@ function FeedsPage() {
                           ? "All your feeds are working."
                           : "Try a different search, or clear the filters."}
                         icon={Search}
-                        title={showFailingOnly && !search.trim() ? "No errors" : "No matching feeds"}
+                        title={showFailingOnly && !search.trim()
+                          ? "No errors"
+                          : "No matching feeds"}
                       />
                     )
                   : subscriptionsQuery.isLoading
@@ -2494,12 +2616,18 @@ function SettingsPage({ onLogout }: { onLogout: () => void }) {
   const effectiveDefaultPollMinutes = defaultPollMinutes ?? String(settingsQuery.data?.defaultPollMinutes ?? 30);
 
   const settingsMutation = useMutation({
-    mutationFn: () => api.updateSettings({ defaultPollMinutes: Number(effectiveDefaultPollMinutes) }),
+    mutationFn: () => api.updateSettings({
+      defaultPollMinutes: Number(effectiveDefaultPollMinutes),
+    }),
     onSuccess: async () => {
       showToast(`Feeds will be checked every ${effectiveDefaultPollMinutes} minutes.`);
       setDefaultPollMinutes(null);
-      await queryClient.invalidateQueries({ queryKey: ["settings"] });
-      await queryClient.invalidateQueries({ queryKey: ["subscriptions"] });
+      await queryClient.invalidateQueries({
+        queryKey: ["settings"],
+      });
+      await queryClient.invalidateQueries({
+        queryKey: ["subscriptions"],
+      });
     },
   });
 
@@ -2536,7 +2664,10 @@ function SettingsPage({ onLogout }: { onLogout: () => void }) {
             <OptionGroup
               label="Sort feed list"
               onChange={feedSort => updateAppearance({ feedSort })}
-              options={[{ id: "alphabetical", label: "A to Z" }, { id: "unread-first", label: "Unread first" }]}
+              options={[
+                { id: "alphabetical", label: "A to Z" },
+                { id: "unread-first", label: "Unread first" },
+              ]}
               value={feedSort}
             />
             <Button asChild className="w-fit" variant="outline">
@@ -2687,10 +2818,14 @@ function FeedRoute({
 
   return (
     <ReaderRoute
-      feedHealth={subscription ? getFeedHealth(subscription) : undefined}
+      feedHealth={subscription
+        ? getFeedHealth(subscription)
+        : undefined}
       feedId={feedId}
       feedLabelsByFeedId={feedLabelsByFeedId}
-      feedName={subscription ? getFeedLabel(subscription) : undefined}
+      feedName={subscription
+        ? getFeedLabel(subscription)
+        : undefined}
       mode="all"
       subscription={subscription}
       subscriptionCount={subscriptions.length}
@@ -2782,18 +2917,29 @@ function ReaderRoute({
     };
   }, [isMobileDetailOpen]);
 
-  const todayRange = useMemo(() => mode === "today" ? getTodayRange() : undefined, [mode]);
+  const todayRange = useMemo(() => mode === "today"
+    ? getTodayRange()
+    : undefined, [mode]);
   const entriesQuery = useInfiniteQuery<EntryListDto, Error, InfiniteData<EntryListDto>, QueryKey, string | undefined>({
     getNextPageParam: lastPage => lastPage.nextCursor ?? undefined,
     initialPageParam: undefined,
     queryFn: ({ pageParam }) =>
       api.getEntries({
-        ...(feedId ? { feedId } : {}),
-        ...(mode === "unread" ? { status: "unread" as const } : { status: "all" as const }),
+        ...(feedId
+          ? { feedId }
+          : {}),
+        ...(mode === "unread"
+          ? { status: "unread" as const }
+          : { status: "all" as const }),
         ...(todayRange ?? {}),
-        ...(pageParam ? { cursor: pageParam } : {}),
+        ...(pageParam
+          ? { cursor: pageParam }
+          : {}),
       }),
-    queryKey: ["entries", { feedId, mode, ...todayRange }],
+    queryKey: [
+      "entries",
+      { feedId, mode, ...todayRange },
+    ],
     retry: false,
     // Entries only change when the worker polls, so navigating between feeds
     // should reuse the cached list rather than refetch it immediately.
@@ -2843,8 +2989,12 @@ function ReaderRoute({
   });
   const invalidateReaderData = useCallback(async () => {
     await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ["subscriptions"] }),
-      queryClient.invalidateQueries({ queryKey: ["entries"] }),
+      queryClient.invalidateQueries({
+        queryKey: ["subscriptions"],
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ["entries"],
+      }),
     ]);
   }, [queryClient]);
 
@@ -2858,7 +3008,9 @@ function ReaderRoute({
       return;
 
     queryClient.setQueriesData<InfiniteData<EntryListDto>>(
-      { queryKey: ["entries"] },
+      {
+        queryKey: ["entries"],
+      },
       (data) => {
         if (!data)
           return data;
@@ -2871,20 +3023,31 @@ function ReaderRoute({
           changed = true;
           return {
             ...page,
-            entries: page.entries.map(entry => entry.id === target.id ? { ...entry, isRead } : entry),
+            entries: page.entries.map(entry => entry.id === target.id
+              ? { ...entry, isRead }
+              : entry),
           };
         });
 
-        return changed ? { ...data, pages } : data;
+        return changed
+          ? { ...data, pages }
+          : data;
       },
     );
 
     queryClient.setQueryData<EntryDto>(["entry", target.id], previous =>
-      previous ? { ...previous, isRead } : previous);
+      previous
+        ? { ...previous, isRead }
+        : previous);
 
     queryClient.setQueryData<SubscriptionDto[]>(["subscriptions"], previous =>
       previous?.map(subscription => subscription.feed.id === target.feed.id
-        ? { ...subscription, unreadCount: Math.max(0, subscription.unreadCount + (isRead ? -1 : 1)) }
+        ? {
+            ...subscription,
+            unreadCount: Math.max(0, subscription.unreadCount + (isRead
+              ? -1
+              : 1)),
+          }
         : subscription));
   }, [queryClient]);
 
@@ -2902,9 +3065,15 @@ function ReaderRoute({
 
     readStateWriteFailedRef.current = false;
     void Promise.all([
-      queryClient.invalidateQueries({ queryKey: ["entries"] }),
-      queryClient.invalidateQueries({ queryKey: ["entry"] }),
-      queryClient.invalidateQueries({ queryKey: ["subscriptions"] }),
+      queryClient.invalidateQueries({
+        queryKey: ["entries"],
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ["entry"],
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ["subscriptions"],
+      }),
     ]);
   }, [queryClient]);
 
@@ -2913,12 +3082,20 @@ function ReaderRoute({
   // loads (no data yet) are left alone: cancelling them would leave the view
   // empty with nothing scheduled to retry.
   const cancelReadStateRefetches = useCallback(() => Promise.all([
-    queryClient.cancelQueries({ queryKey: ["entries"], predicate: query => query.state.data !== undefined }),
-    queryClient.cancelQueries({ queryKey: ["subscriptions"], predicate: query => query.state.data !== undefined }),
+    queryClient.cancelQueries({
+      queryKey: ["entries"],
+      predicate: query => query.state.data !== undefined,
+    }),
+    queryClient.cancelQueries({
+      queryKey: ["subscriptions"],
+      predicate: query => query.state.data !== undefined,
+    }),
   ]), [queryClient]);
 
   const toggleReadMutation = useMutation({
-    mutationFn: (entry: EntryDto) => entry.isRead ? api.markUnread(entry.id) : api.markRead(entry.id),
+    mutationFn: (entry: EntryDto) => entry.isRead
+      ? api.markUnread(entry.id)
+      : api.markRead(entry.id),
     mutationKey: READ_STATE_MUTATION_KEY,
     onError: markReadStateWriteFailed,
     onMutate: async (entry) => {
@@ -2941,7 +3118,9 @@ function ReaderRoute({
   });
   const markRead = markReadMutation.mutate;
   const markAllReadMutation = useMutation({
-    mutationFn: () => api.markAllRead(feedId ? { feedId } : {}),
+    mutationFn: () => api.markAllRead(feedId
+      ? { feedId }
+      : {}),
     mutationKey: READ_STATE_MUTATION_KEY,
     onError: (error) => {
       markReadStateWriteFailed();
@@ -3001,7 +3180,12 @@ function ReaderRoute({
 
     lastAutoMarkedRef.current = selectedId;
     markEntryRead(entry);
-  }, [markEntryRead, mode, selectedReadState, selectedId]);
+  }, [
+    markEntryRead,
+    mode,
+    selectedReadState,
+    selectedId,
+  ]);
 
   useEffect(() => {
     if (mode !== "unread")
@@ -3080,7 +3264,14 @@ function ReaderRoute({
     }
 
     markAllRead();
-  }, [canMarkAllRead, isMarkAllArmed, markAllRead, mode, selectedId, updateSelectedId]);
+  }, [
+    canMarkAllRead,
+    isMarkAllArmed,
+    markAllRead,
+    mode,
+    selectedId,
+    updateSelectedId,
+  ]);
 
   useEffect(() => {
     if (!isMarkAllArmed)
@@ -3091,19 +3282,31 @@ function ReaderRoute({
   }, [isMarkAllArmed]);
 
   const selectedIndex = useMemo(
-    () => selectedId ? entries.findIndex(entry => entry.id === selectedId) : -1,
+    () => selectedId
+      ? entries.findIndex(entry => entry.id === selectedId)
+      : -1,
     [entries, selectedId],
   );
-  const previousEntry = selectedIndex > 0 ? entries[selectedIndex - 1] ?? null : null;
+  const previousEntry = selectedIndex > 0
+    ? entries[selectedIndex - 1] ?? null
+    : null;
   const nextEntry = selectedId
-    ? (selectedIndex >= 0 ? entries[selectedIndex + 1] ?? null : null)
+    ? (selectedIndex >= 0
+        ? entries[selectedIndex + 1] ?? null
+        : null)
     : entries[0] ?? null;
   const { fetchNextPage, hasNextPage, isFetchingNextPage } = entriesQuery;
 
   useEffect(() => {
     if (selectedIndex >= 0 && selectedIndex >= entries.length - 3 && hasNextPage && !isFetchingNextPage)
       void fetchNextPage();
-  }, [entries.length, fetchNextPage, hasNextPage, isFetchingNextPage, selectedIndex]);
+  }, [
+    entries.length,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+    selectedIndex,
+  ]);
 
   useEffect(() => {
     if (nextEntry && selectedId)
@@ -3206,7 +3409,9 @@ function ReaderRoute({
         ? (
             <DebugPanel
               debug={debugQuery.data}
-              error={debugQuery.error instanceof Error ? debugQuery.error.message : null}
+              error={debugQuery.error instanceof Error
+                ? debugQuery.error.message
+                : null}
               isLoading={debugQuery.isLoading}
             />
           )
@@ -3232,13 +3437,19 @@ function ReaderRoute({
       nextEntry={nextEntry}
       onCloseDetail={handleCloseDetail}
       onLoadMoreEntries={handleLoadMoreEntries}
-      onMarkAllRead={mode === "today" ? undefined : handleMarkAllRead}
+      onMarkAllRead={mode === "today"
+        ? undefined
+        : handleMarkAllRead}
       onNext={handleNext}
       onPrefetch={prefetchEntry}
       onPrevious={handlePrevious}
-      onRefresh={subscription ? () => refreshMutation.mutate(subscription.id) : undefined}
+      onRefresh={subscription
+        ? () => refreshMutation.mutate(subscription.id)
+        : undefined}
       onSelect={handleListSelect}
-      onToggleDebug={subscription ? () => setDebugOpen(value => !value) : undefined}
+      onToggleDebug={subscription
+        ? () => setDebugOpen(value => !value)
+        : undefined}
       onToggleRead={handleToggleRead}
       articleTransition={articleTransition}
       previousEntry={previousEntry}
@@ -3280,8 +3491,12 @@ function AuthenticatedApp({ userId }: { userId: string }) {
     mutationFn: api.logout,
     onSuccess: async () => {
       removeCachedJson(SESSION_CACHE_KEY);
-      queryClient.removeQueries({ queryKey: ["settings"] });
-      await queryClient.invalidateQueries({ queryKey: ["session"] });
+      queryClient.removeQueries({
+        queryKey: ["settings"],
+      });
+      await queryClient.invalidateQueries({
+        queryKey: ["session"],
+      });
       navigate("/login");
     },
   });
@@ -3305,7 +3520,9 @@ function AuthenticatedApp({ userId }: { userId: string }) {
     () =>
       subscriptions.reduce(
         (total, subscription) =>
-          subscription.includeInAggregateViews ? total + subscription.unreadCount : total,
+          subscription.includeInAggregateViews
+            ? total + subscription.unreadCount
+            : total,
         0,
       ),
     [subscriptions],
@@ -3352,7 +3569,9 @@ function AuthenticatedApp({ userId }: { userId: string }) {
       setBadgePermission(permission);
     }
     catch (error) {
-      setBadgePermissionError(error instanceof Error ? error.message : "Unable to enable unread badges.");
+      setBadgePermissionError(error instanceof Error
+        ? error.message
+        : "Unable to enable unread badges.");
     }
     finally {
       setIsBadgePermissionPending(false);
@@ -3404,10 +3623,21 @@ function AuthenticatedApp({ userId }: { userId: string }) {
         title={badgePermissionError ? "Unable to enable unread badges" : "Enable unread badges on iPhone"}
       />
     );
-  }, [badgePermission, badgePermissionError, handleEnableBadgePermission, isAppleMobile, isBadgePermissionPending, isStandaloneApp, supportsBadging]);
+  }, [
+    badgePermission,
+    badgePermissionError,
+    handleEnableBadgePermission,
+    isAppleMobile,
+    isBadgePermissionPending,
+    isStandaloneApp,
+    supportsBadging,
+  ]);
 
   const feedLabelsByFeedId = useMemo(
-    () => new Map(subscriptions.map(subscription => [subscription.feed.id, getFeedLabel(subscription)])),
+    () => new Map(subscriptions.map(subscription => [
+      subscription.feed.id,
+      getFeedLabel(subscription),
+    ])),
     [subscriptions],
   );
 
@@ -3471,7 +3701,9 @@ export function App() {
     }
     else if (sessionQuery.data) {
       removeCachedJson(SESSION_CACHE_KEY);
-      queryClient.removeQueries({ queryKey: ["settings"] });
+      queryClient.removeQueries({
+        queryKey: ["settings"],
+      });
     }
   }, [queryClient, sessionQuery.data]);
 
@@ -3507,8 +3739,12 @@ export function App() {
             <Button
               onClick={async () => {
                 await Promise.all([
-                  queryClient.invalidateQueries({ queryKey: ["session"] }),
-                  queryClient.invalidateQueries({ queryKey: ["setup-status"] }),
+                  queryClient.invalidateQueries({
+                    queryKey: ["session"],
+                  }),
+                  queryClient.invalidateQueries({
+                    queryKey: ["setup-status"],
+                  }),
                 ]);
               }}
               variant="outline"

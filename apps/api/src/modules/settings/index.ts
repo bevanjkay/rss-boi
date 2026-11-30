@@ -8,7 +8,9 @@ import { requireAuth } from "../../middleware/require-auth.js";
 // longer parses falls back to the defaults rather than failing the request.
 function parseReadingPreferences(value: unknown) {
   const result = readingPreferencesSchema.safeParse(value ?? {});
-  return result.success ? result.data : readingPreferencesSchema.parse({});
+  return result.success
+    ? result.data
+    : readingPreferencesSchema.parse({});
 }
 
 export const settingsModule: FastifyPluginAsync = async (fastify) => {
@@ -30,8 +32,12 @@ export const settingsModule: FastifyPluginAsync = async (fastify) => {
     const user = await prisma.user.update({
       where: { id: request.user!.id },
       data: {
-        ...(input.defaultPollMinutes === undefined ? {} : { defaultPollMinutes: input.defaultPollMinutes }),
-        ...(input.readingPreferences === undefined ? {} : { readingPreferences: input.readingPreferences }),
+        ...(input.defaultPollMinutes === undefined
+          ? {}
+          : { defaultPollMinutes: input.defaultPollMinutes }),
+        ...(input.readingPreferences === undefined
+          ? {}
+          : { readingPreferences: input.readingPreferences }),
       },
       select: { defaultPollMinutes: true, readingPreferences: true },
     });

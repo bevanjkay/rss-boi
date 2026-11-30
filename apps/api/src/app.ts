@@ -37,7 +37,9 @@ export async function buildApp() {
       });
     }
 
-    const statusCode = typeof candidate.statusCode === "number" ? candidate.statusCode : 500;
+    const statusCode = typeof candidate.statusCode === "number"
+      ? candidate.statusCode
+      : 500;
 
     if (statusCode >= 500) {
       request.log.error(error);
@@ -45,7 +47,9 @@ export async function buildApp() {
     }
 
     return reply.code(statusCode).send({
-      message: typeof candidate.message === "string" ? candidate.message : "Request failed.",
+      message: typeof candidate.message === "string"
+        ? candidate.message
+        : "Request failed.",
     });
   });
 
@@ -62,8 +66,17 @@ export async function buildApp() {
   await app.register(cors, {
     allowedHeaders: ["Content-Type"],
     credentials: true,
-    methods: ["GET", "HEAD", "POST", "PATCH", "DELETE", "OPTIONS"],
-    origin: env.NODE_ENV === "development" ? true : env.APP_BASE_URL,
+    methods: [
+      "GET",
+      "HEAD",
+      "POST",
+      "PATCH",
+      "DELETE",
+      "OPTIONS",
+    ],
+    origin: env.NODE_ENV === "development"
+      ? true
+      : env.APP_BASE_URL,
   });
 
   app.addHook("preHandler", attachUserFromSession);

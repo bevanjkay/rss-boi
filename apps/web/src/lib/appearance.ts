@@ -21,17 +21,57 @@ export const DEFAULT_READING_PREFERENCES: ReadingPreferences = {
 const LITERATA_STACK = "\"Literata Variable\", \"Iowan Old Style\", Georgia, serif";
 
 export const TYPEFACES = [
-  { id: "literata", label: "Literata", hint: "Serif", stack: LITERATA_STACK },
-  { id: "sans", label: "Sans", hint: "System", stack: "ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif" },
-  { id: "atkinson", label: "Atkinson", hint: "Hyperlegible", stack: "\"Atkinson Hyperlegible Next Variable\", ui-sans-serif, system-ui, sans-serif" },
+  {
+    id: "literata",
+    label: "Literata",
+    hint: "Serif",
+    stack: LITERATA_STACK,
+  },
+  {
+    id: "sans",
+    label: "Sans",
+    hint: "System",
+    stack: "ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+  },
+  {
+    id: "atkinson",
+    label: "Atkinson",
+    hint: "Hyperlegible",
+    stack: "\"Atkinson Hyperlegible Next Variable\", ui-sans-serif, system-ui, sans-serif",
+  },
 ] as const;
 
 export const SIZE_STEPS = [
-  { id: "xs", label: "Extra small", mobile: 15, desktop: 16 },
-  { id: "s", label: "Small", mobile: 16, desktop: 17 },
-  { id: "m", label: "Medium", mobile: 17, desktop: 18 },
-  { id: "l", label: "Large", mobile: 19, desktop: 20 },
-  { id: "xl", label: "Extra large", mobile: 21, desktop: 23 },
+  {
+    id: "xs",
+    label: "Extra small",
+    mobile: 15,
+    desktop: 16,
+  },
+  {
+    id: "s",
+    label: "Small",
+    mobile: 16,
+    desktop: 17,
+  },
+  {
+    id: "m",
+    label: "Medium",
+    mobile: 17,
+    desktop: 18,
+  },
+  {
+    id: "l",
+    label: "Large",
+    mobile: 19,
+    desktop: 20,
+  },
+  {
+    id: "xl",
+    label: "Extra large",
+    mobile: 21,
+    desktop: 23,
+  },
 ] as const;
 
 export const LINE_SPACING_STEPS = [
@@ -79,7 +119,12 @@ export function removeStorage(key: string) {
 export function readCachedPreferences(): ReadingPreferences {
   try {
     const value = readStorage(PREFERENCES_KEY);
-    return value ? { ...DEFAULT_READING_PREFERENCES, ...JSON.parse(value) } : DEFAULT_READING_PREFERENCES;
+    return value
+      ? {
+          ...DEFAULT_READING_PREFERENCES,
+          ...JSON.parse(value),
+        }
+      : DEFAULT_READING_PREFERENCES;
   }
   catch {
     return DEFAULT_READING_PREFERENCES;
@@ -93,7 +138,9 @@ export function writeCachedPreferences(preferences: ReadingPreferences) {
 export const SYSTEM_DARK_QUERY = "(prefers-color-scheme: dark)";
 
 export function getSystemScheme(): ThemeScheme {
-  return window.matchMedia(SYSTEM_DARK_QUERY).matches ? "dark" : "light";
+  return window.matchMedia(SYSTEM_DARK_QUERY).matches
+    ? "dark"
+    : "light";
 }
 
 function getReadingFontStack(preferences: ReadingPreferences) {
@@ -121,7 +168,10 @@ function getReadingVariables(preferences: ReadingPreferences): Record<string, st
 export function applyAppearance(preferences: ReadingPreferences, systemScheme: ThemeScheme, previewTheme?: ThemeDefinition | null) {
   const theme = previewTheme ?? resolveActiveTheme(preferences, systemScheme);
   const scheme = getThemeScheme(theme);
-  const variables = { ...getThemeTokens(theme), ...getReadingVariables(preferences) };
+  const variables = {
+    ...getThemeTokens(theme),
+    ...getReadingVariables(preferences),
+  };
   const root = document.documentElement;
 
   for (const [name, value] of Object.entries(variables))
@@ -135,7 +185,9 @@ export function applyAppearance(preferences: ReadingPreferences, systemScheme: T
     writeStorage(APPLIED_KEY, JSON.stringify({ scheme, themeColor: theme.background, variables }));
   }
 
-  void loadGoogleFont(preferences.typeface === "google" ? preferences.googleFont : null);
+  void loadGoogleFont(preferences.typeface === "google"
+    ? preferences.googleFont
+    : null);
 }
 
 function injectFontCss(css: string) {

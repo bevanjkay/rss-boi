@@ -7,10 +7,39 @@ const sanitizeFeedHtmlOptions: sanitizeHtml.IOptions = {
   ...sanitizeHtml.defaults,
   allowedAttributes: {
     ...sanitizeHtml.defaults.allowedAttributes,
-    iframe: ["allow", "allowfullscreen", "frameborder", "height", "loading", "referrerpolicy", "sandbox", "src", "title", "width"],
-    img: ["alt", "height", "loading", "referrerpolicy", "src", "title", "width"],
+    iframe: [
+      "allow",
+      "allowfullscreen",
+      "frameborder",
+      "height",
+      "loading",
+      "referrerpolicy",
+      "sandbox",
+      "src",
+      "title",
+      "width",
+    ],
+    img: [
+      "alt",
+      "height",
+      "loading",
+      "referrerpolicy",
+      "src",
+      "title",
+      "width",
+    ],
     source: ["src", "type"],
-    video: ["controls", "height", "loop", "muted", "playsinline", "poster", "preload", "src", "width"],
+    video: [
+      "controls",
+      "height",
+      "loop",
+      "muted",
+      "playsinline",
+      "poster",
+      "preload",
+      "src",
+      "width",
+    ],
   },
   allowedIframeHostnames: [
     "www.youtube.com",
@@ -20,7 +49,13 @@ const sanitizeFeedHtmlOptions: sanitizeHtml.IOptions = {
     "w.soundcloud.com",
     "embed.podcasts.apple.com",
   ],
-  allowedTags: [...sanitizeHtml.defaults.allowedTags, "iframe", "img", "source", "video"],
+  allowedTags: [
+    ...sanitizeHtml.defaults.allowedTags,
+    "iframe",
+    "img",
+    "source",
+    "video",
+  ],
 };
 
 function sanitizeFeedHtml(value: string | null | undefined): string | null {
@@ -53,7 +88,9 @@ function parsePublishedAt(item: ParsedFeed["items"][number]): Date | null {
     return null;
 
   const date = new Date(raw);
-  return Number.isNaN(date.getTime()) ? null : date;
+  return Number.isNaN(date.getTime())
+    ? null
+    : date;
 }
 
 export interface UpsertResult {

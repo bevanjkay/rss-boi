@@ -57,7 +57,16 @@ export function sanitizeArticleHtml(html: string): string {
   ensureHook();
 
   return DOMPurify.sanitize(html, {
-    ADD_ATTR: ["allow", "allowfullscreen", "decoding", "frameborder", "loading", "referrerpolicy", "sandbox", "target"],
+    ADD_ATTR: [
+      "allow",
+      "allowfullscreen",
+      "decoding",
+      "frameborder",
+      "loading",
+      "referrerpolicy",
+      "sandbox",
+      "target",
+    ],
     ADD_TAGS: ["iframe"],
   });
 }
