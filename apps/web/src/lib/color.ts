@@ -16,12 +16,16 @@ export function rgbToHex({ r, g, b }: Rgb) {
 
 function toLinear(channel: number) {
   const value = channel / 255;
-  return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  return value <= 0.04045
+    ? value / 12.92
+    : ((value + 0.055) / 1.055) ** 2.4;
 }
 
 function fromLinear(value: number) {
   const clamped = Math.min(1, Math.max(0, value));
-  return 255 * (clamped <= 0.0031308 ? clamped * 12.92 : 1.055 * clamped ** (1 / 2.4) - 0.055);
+  return 255 * (clamped <= 0.0031308
+    ? clamped * 12.92
+    : 1.055 * clamped ** (1 / 2.4) - 0.055);
 }
 
 function rgbToOklab({ r, g, b }: Rgb): Oklab {
@@ -58,7 +62,10 @@ export function lightness(hex: string) {
 /** Shift perceptual lightness by `delta`, keeping hue and chroma. */
 export function shiftLightness(hex: string, delta: number) {
   const lab = rgbToOklab(hexToRgb(hex));
-  return rgbToHex(oklabToRgb({ ...lab, L: Math.min(1, Math.max(0, lab.L + delta)) }));
+  return rgbToHex(oklabToRgb({
+    ...lab,
+    L: Math.min(1, Math.max(0, lab.L + delta)),
+  }));
 }
 
 /** Mix `from` towards `to` by `amount` (0 to 1) in OKLab. */
@@ -79,7 +86,10 @@ function relativeLuminance(hex: string) {
 }
 
 export function contrastRatio(a: string, b: string) {
-  const [light, dark] = [relativeLuminance(a), relativeLuminance(b)].sort((x, y) => y - x);
+  const [light, dark] = [
+    relativeLuminance(a),
+    relativeLuminance(b),
+  ].sort((x, y) => y - x);
   return (light! + 0.05) / (dark! + 0.05);
 }
 
@@ -91,7 +101,9 @@ export function contrastRatio(a: string, b: string) {
 export function ensureContrast(foreground: string, backgrounds: string[], minimum: number) {
   // Head for whichever extreme does best against the weakest surface: on mid greys that isn't always the one lightness suggests.
   const worstContrast = (color: string) => Math.min(...backgrounds.map(background => contrastRatio(color, background)));
-  const direction = worstContrast("#ffffff") >= worstContrast("#000000") ? 1 : -1;
+  const direction = worstContrast("#ffffff") >= worstContrast("#000000")
+    ? 1
+    : -1;
   const lab = rgbToOklab(hexToRgb(foreground));
   let color = foreground;
 
@@ -101,11 +113,16 @@ export function ensureContrast(foreground: string, backgrounds: string[], minimu
     if (backgrounds.every(background => contrastRatio(color, background) >= minimum))
       return color;
 
-    color = rgbToHex(oklabToRgb({ ...lab, L: Math.min(1, Math.max(0, lab.L + direction * 0.02 * step)) }));
+    color = rgbToHex(oklabToRgb({
+      ...lab,
+      L: Math.min(1, Math.max(0, lab.L + direction * 0.02 * step)),
+    }));
   }
 
   // A saturated hue can run out of room, and surfaces spanning mid grey can make the target unreachable.
-  return direction > 0 ? "#ffffff" : "#000000";
+  return direction > 0
+    ? "#ffffff"
+    : "#000000";
 }
 
 /** "H S% L%" for the app's `hsl(var(--token))` custom properties. */

@@ -23,7 +23,9 @@ interface EntryCursor {
 }
 
 function encodeEntryCursor(entry: EntryCursor): string {
-  const publishedPart = entry.publishedAt ? entry.publishedAt.getTime().toString() : "";
+  const publishedPart = entry.publishedAt
+    ? entry.publishedAt.getTime().toString()
+    : "";
   return Buffer.from(`${publishedPart}:${entry.id}`, "utf8").toString("base64url");
 }
 
@@ -41,7 +43,9 @@ function decodeEntryCursor(cursor: string): EntryCursor | null {
     if (!id)
       return null;
 
-    const publishedAt = publishedPart ? new Date(Number(publishedPart)) : null;
+    const publishedAt = publishedPart
+      ? new Date(Number(publishedPart))
+      : null;
 
     if (publishedAt && Number.isNaN(publishedAt.getTime()))
       return null;
@@ -60,16 +64,26 @@ function buildCursorFilter(cursor: EntryCursor): Prisma.EntryWhereInput {
   if (cursor.publishedAt === null) {
     return {
       OR: [
-        { publishedAt: null, id: { lt: cursor.id } },
-        { publishedAt: { not: null } },
+        {
+          publishedAt: null,
+          id: { lt: cursor.id },
+        },
+        {
+          publishedAt: { not: null },
+        },
       ],
     };
   }
 
   return {
     OR: [
-      { publishedAt: { lt: cursor.publishedAt } },
-      { publishedAt: cursor.publishedAt, id: { lt: cursor.id } },
+      {
+        publishedAt: { lt: cursor.publishedAt },
+      },
+      {
+        publishedAt: cursor.publishedAt,
+        id: { lt: cursor.id },
+      },
     ],
   };
 }
@@ -146,7 +160,9 @@ export const entriesModule: FastifyPluginAsync = async (fastify) => {
       }),
     );
 
-    return downloads.flatMap(result => result.status === "fulfilled" ? [result.value] : []);
+    return downloads.flatMap(result => result.status === "fulfilled"
+      ? [result.value]
+      : []);
   };
 
   const getSubscriptionScopeFilter = (userId: string, options?: { aggregateOnly?: boolean }) => ({
@@ -247,14 +263,22 @@ export const entriesModule: FastifyPluginAsync = async (fastify) => {
     const downloadedImages = await downloadImages(imageSources, baseName);
     const pdfImages = downloadedImages.flatMap((image) => {
       const pdfImage = getPdfImage(image.data, image.contentType);
-      return pdfImage ? [pdfImage] : [];
+      return pdfImage
+        ? [pdfImage]
+        : [];
     });
     const articleText = getPlainTextFromHtml(getEntryArticleHtml(entry)) || "No article content was captured for this entry.";
     const meta = [
       `Feed: ${entry.feed.title ?? "Untitled feed"}`,
-      `Published: ${entry.publishedAt ? new Intl.DateTimeFormat("en-AU", { dateStyle: "medium", timeStyle: "short" }).format(entry.publishedAt) : "Not published"}`,
-      entry.author ? `Author: ${entry.author}` : null,
-      sourceUrl ? `Source: ${sourceUrl}` : null,
+      `Published: ${entry.publishedAt
+        ? new Intl.DateTimeFormat("en-AU", { dateStyle: "medium", timeStyle: "short" }).format(entry.publishedAt)
+        : "Not published"}`,
+      entry.author
+        ? `Author: ${entry.author}`
+        : null,
+      sourceUrl
+        ? `Source: ${sourceUrl}`
+        : null,
     ].filter((line): line is string => !!line);
     const body = `${meta.join("\n")}\n\n${articleText}`;
     const filename = `${baseName}.pdf`;
@@ -298,11 +322,21 @@ export const entriesModule: FastifyPluginAsync = async (fastify) => {
         filters.push(buildCursorFilter(decodedCursor));
     }
 
-    if (query.publishedAfter)
-      filters.push({ publishedAt: { gte: new Date(query.publishedAfter) } });
+    if (query.publishedAfter) {
+      filters.push({
+        publishedAt: {
+          gte: new Date(query.publishedAfter),
+        },
+      });
+    }
 
-    if (query.publishedBefore)
-      filters.push({ publishedAt: { lt: new Date(query.publishedBefore) } });
+    if (query.publishedBefore) {
+      filters.push({
+        publishedAt: {
+          lt: new Date(query.publishedBefore),
+        },
+      });
+    }
 
     if (query.status === "unread")
       filters.push(getUnreadStateFilter(request.user!.id));
@@ -318,12 +352,16 @@ export const entriesModule: FastifyPluginAsync = async (fastify) => {
     });
 
     const hasMore = entries.length > query.limit;
-    const page = hasMore ? entries.slice(0, query.limit) : entries;
+    const page = hasMore
+      ? entries.slice(0, query.limit)
+      : entries;
     const lastEntry = page.at(-1);
 
     return {
       entries: page.map(entry => serializeEntryListItem(entry)),
-      nextCursor: hasMore && lastEntry ? encodeEntryCursor(lastEntry) : null,
+      nextCursor: hasMore && lastEntry
+        ? encodeEntryCursor(lastEntry)
+        : null,
     };
   });
 

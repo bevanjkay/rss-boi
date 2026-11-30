@@ -4,14 +4,18 @@ import { hashPassword } from "../lib/crypto.js";
 
 function getFlag(name: string): string | undefined {
   const index = process.argv.indexOf(name);
-  return index >= 0 ? process.argv[index + 1] : undefined;
+  return index >= 0
+    ? process.argv[index + 1]
+    : undefined;
 }
 
 async function createUser() {
   const email = getFlag("--email");
   const password = getFlag("--password");
   const defaultPollMinutes = Number(getFlag("--default-poll") ?? "30");
-  const role = getFlag("--role") === "admin" ? "ADMIN" : "USER";
+  const role = getFlag("--role") === "admin"
+    ? "ADMIN"
+    : "USER";
 
   if (!email || !password)
     throw new Error("Usage: users:create --email <email> --password <password> [--default-poll <minutes>] [--role admin]");
@@ -80,7 +84,9 @@ try {
     throw new Error("Unknown command.");
 }
 catch (error) {
-  console.error(error instanceof Error ? error.message : error);
+  console.error(error instanceof Error
+    ? error.message
+    : error);
   process.exit(1);
 }
 finally {

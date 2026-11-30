@@ -51,7 +51,9 @@ function decodeHtmlEntities(value: string) {
     if (hex)
       return String.fromCodePoint(Number.parseInt(hex, 16));
 
-    return named ? namedEntities[named.toLowerCase()] ?? match : match;
+    return named
+      ? namedEntities[named.toLowerCase()] ?? match
+      : match;
   });
 }
 
@@ -81,7 +83,9 @@ export function getImageSourcesFromHtml(html: string, baseUrl: string | null) {
       continue;
 
     try {
-      const resolved = baseUrl ? new URL(source, baseUrl) : new URL(source);
+      const resolved = baseUrl
+        ? new URL(source, baseUrl)
+        : new URL(source);
 
       if (resolved.protocol === "http:" || resolved.protocol === "https:")
         sources.add(resolved.toString());
@@ -159,7 +163,9 @@ function getJpegImage(data: Buffer): PdfImage | null {
 
       return {
         bitsPerComponent,
-        colorSpace: components === 1 ? "DeviceGray" : "DeviceRGB",
+        colorSpace: components === 1
+          ? "DeviceGray"
+          : "DeviceRGB",
         data,
         filter: "DCTDecode",
         height,
@@ -174,7 +180,16 @@ function getJpegImage(data: Buffer): PdfImage | null {
 }
 
 function getPngImage(data: Buffer): PdfImage | null {
-  const pngSignature = Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
+  const pngSignature = Buffer.from([
+    0x89,
+    0x50,
+    0x4E,
+    0x47,
+    0x0D,
+    0x0A,
+    0x1A,
+    0x0A,
+  ]);
 
   if (data.length < 33 || !data.subarray(0, pngSignature.length).equals(pngSignature))
     return null;
@@ -183,8 +198,16 @@ function getPngImage(data: Buffer): PdfImage | null {
   const height = data.readUInt32BE(20);
   const bitsPerComponent = data[24];
   const colorType = data[25];
-  const colorSpace = colorType === 0 ? "DeviceGray" : colorType === 2 ? "DeviceRGB" : null;
-  const colors = colorType === 0 ? 1 : colorType === 2 ? 3 : null;
+  const colorSpace = colorType === 0
+    ? "DeviceGray"
+    : colorType === 2
+      ? "DeviceRGB"
+      : null;
+  const colors = colorType === 0
+    ? 1
+    : colorType === 2
+      ? 3
+      : null;
 
   if (bitsPerComponent !== 8 || !colorSpace || !colors)
     return null;
@@ -245,8 +268,11 @@ function getCrc32Table() {
   for (let index = 0; index < table.length; index += 1) {
     let value = index;
 
-    for (let bit = 0; bit < 8; bit += 1)
-      value = value & 1 ? 0xEDB88320 ^ (value >>> 1) : value >>> 1;
+    for (let bit = 0; bit < 8; bit += 1) {
+      value = value & 1
+        ? 0xEDB88320 ^ (value >>> 1)
+        : value >>> 1;
+    }
 
     table[index] = value >>> 0;
   }
@@ -357,7 +383,9 @@ function wrapText(value: string, maxLength: number) {
     let line = "";
 
     for (const word of words) {
-      const nextLine = line ? `${line} ${word}` : word;
+      const nextLine = line
+        ? `${line} ${word}`
+        : word;
 
       if (nextLine.length > maxLength && line) {
         lines.push(line);
@@ -418,7 +446,11 @@ function getPdfImagePageCommands(image: PdfImage) {
 export function createPdfBuffer(title: string, body: string, images: PdfImage[] = []) {
   const titleLines = wrapText(title, 58).slice(0, 4);
   const contentLines = wrapText(body, 88);
-  const allLines = [...titleLines, "", ...contentLines];
+  const allLines = [
+    ...titleLines,
+    "",
+    ...contentLines,
+  ];
   const linesPerPage = 47;
   const pages: string[][] = [];
 
@@ -435,7 +467,9 @@ export function createPdfBuffer(title: string, body: string, images: PdfImage[] 
   ];
   const pageObjectNumbers: number[] = [];
   const addObject = (object: Buffer | string) => {
-    objects.push(Buffer.isBuffer(object) ? object : Buffer.from(object));
+    objects.push(Buffer.isBuffer(object)
+      ? object
+      : Buffer.from(object));
     return objects.length;
   };
 
@@ -449,7 +483,9 @@ export function createPdfBuffer(title: string, body: string, images: PdfImage[] 
   });
 
   images.forEach((image) => {
-    const decodeParms = image.decodeParms ? `/DecodeParms << ${image.decodeParms} >> ` : "";
+    const decodeParms = image.decodeParms
+      ? `/DecodeParms << ${image.decodeParms} >> `
+      : "";
     const imageObject = addObject(createStreamObject(
       image.data,
       `/Type /XObject /Subtype /Image /Width ${image.width} /Height ${image.height} /ColorSpace /${image.colorSpace} /BitsPerComponent ${image.bitsPerComponent} /Filter /${image.filter} ${decodeParms}`,
@@ -462,7 +498,9 @@ export function createPdfBuffer(title: string, body: string, images: PdfImage[] 
 
   objects[1] = Buffer.from(`<< /Type /Pages /Kids [${pageObjectNumbers.map(object => `${object} 0 R`).join(" ")}] /Count ${pageObjectNumbers.length} >>`);
 
-  const parts: Buffer[] = [Buffer.from("%PDF-1.4\n")];
+  const parts: Buffer[] = [
+    Buffer.from("%PDF-1.4\n"),
+  ];
   const offsets = [0];
   let byteLength = parts[0]!.length;
 
