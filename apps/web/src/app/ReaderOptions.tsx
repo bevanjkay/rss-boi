@@ -15,7 +15,7 @@ function GoogleFontChoice({ name }: { name: string }) {
     return null;
 
   return (
-    <label className="flex cursor-pointer flex-col gap-1 rounded-lg border border-border px-3 py-2.5 transition-colors hover:bg-accent has-[:checked]:border-primary has-[:checked]:bg-primary/10 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring">
+    <label className="flex cursor-pointer flex-col gap-1 rounded-lg border border-border px-3 py-2.5 transition-colors hover:bg-accent has-[:checked]:border-primary has-[:checked]:bg-primary/10 outline-offset-2 outline-ring has-[:focus-visible]:outline-2">
       <input
         checked={preferences.typeface === "google"}
         className="sr-only"
@@ -131,7 +131,7 @@ export function ReaderOptionsButton({ variant }: { variant: "popover" | "sheet" 
           <ReaderThemes />
         </div>
         <div className="border-t border-border px-4 py-3">
-          <Link className="text-sm text-primary underline-offset-4 hover:underline" onClick={close} to="/settings">
+          <Link className="text-sm text-primary-text underline-offset-4 hover:underline" onClick={close} to="/settings">
             More options, including Google Fonts and your own themes, in Settings
           </Link>
         </div>

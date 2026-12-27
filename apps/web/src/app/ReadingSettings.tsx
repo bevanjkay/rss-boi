@@ -170,7 +170,7 @@ function GoogleFontOption({ name, onOpenPicker }: { name: string; onOpenPicker: 
   const checked = preferences.typeface === "google" && !!googleFont;
 
   return (
-    <label className="flex cursor-pointer flex-col gap-1 rounded-lg border border-dashed border-border px-3 py-2.5 transition-colors hover:bg-accent has-[:checked]:border-solid has-[:checked]:border-primary has-[:checked]:bg-primary/10 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring">
+    <label className="flex cursor-pointer flex-col gap-1 rounded-lg border border-dashed border-border px-3 py-2.5 transition-colors hover:bg-accent has-[:checked]:border-solid has-[:checked]:border-primary has-[:checked]:bg-primary/10 outline-offset-2 outline-ring has-[:focus-visible]:outline-2">
       <input
         checked={checked}
         className="sr-only"
@@ -328,6 +328,20 @@ function ContrastReadout({ label, ratio, threshold, good, poor }: { good: string
   );
 }
 
+function AccentReadout({ label, ratio }: { label: string; ratio: number }) {
+  return (
+    <ContrastReadout
+      good="Easy to read"
+      label={label}
+      poor={ratio < 3
+        ? "Hard to see against the background"
+        : "Faint, so links and labels use a stronger shade"}
+      ratio={ratio}
+      threshold={4.5}
+    />
+  );
+}
+
 function ThemeBuilder({ initial, onDone }: { initial: CustomTheme | null; onDone: () => void }) {
   const { activeTheme, preferences, setPreviewTheme, systemScheme, update } = useAppearance();
   const [draft, setDraft] = useState<CustomTheme>(() => initial ?? {
@@ -411,7 +425,7 @@ function ThemeBuilder({ initial, onDone }: { initial: CustomTheme | null; onDone
           ratio={check.text}
           threshold={4.5}
         />
-        <ContrastReadout good="Easy to see" label="Accent on background" poor="Hard to see against the background" ratio={check.accent} threshold={3} />
+        <AccentReadout label="Accent on background" ratio={check.accent} />
       </div>
 
       <div className="flex flex-wrap gap-2">
@@ -502,13 +516,10 @@ export function ThemeSettingsCard() {
                   <ColorField label="Accent" onChange={accentColor => update({ accentColor })} value={preferences.accentColor} />
                   <div className="rounded-md bg-secondary/50 px-3">
                     {themesInUse.map(theme => (
-                      <ContrastReadout
-                        good="Easy to see"
+                      <AccentReadout
                         key={theme.id}
                         label={`On ${theme.name}`}
-                        poor="Hard to see against the background"
                         ratio={checkTheme({ ...theme, accent: preferences.accentColor! }).accent}
-                        threshold={3}
                       />
                     ))}
                   </div>

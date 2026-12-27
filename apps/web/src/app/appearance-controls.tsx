@@ -33,7 +33,7 @@ export function OptionGroup<T extends string>({
       <div className="grid auto-cols-fr grid-flow-col gap-1 rounded-lg border border-border bg-secondary/50 p-1">
         {options.map(option => (
           <label
-            className="flex min-h-9 cursor-pointer items-center justify-center rounded-md px-2 text-center text-sm text-muted-foreground transition-colors hover:text-foreground has-[:checked]:bg-card has-[:checked]:text-foreground has-[:checked]:shadow-sm has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring max-lg:min-h-11"
+            className="flex min-h-9 cursor-pointer items-center justify-center rounded-md px-2 text-center text-sm text-muted-foreground transition-colors hover:text-foreground has-[:checked]:bg-primary/10 has-[:checked]:text-foreground has-[:checked]:ring-1 has-[:checked]:ring-inset has-[:checked]:ring-primary outline-offset-2 outline-ring has-[:focus-visible]:outline-2 max-lg:min-h-11"
             key={option.id}
           >
             <input
@@ -62,7 +62,7 @@ export function TypefaceOptions({ compact = false, renderExtra }: { compact?: bo
       <div className={cn("grid gap-2", compact ? "grid-cols-[repeat(auto-fit,minmax(4.5rem,1fr))]" : "grid-cols-2")}>
         {TYPEFACES.map(typeface => (
           <label
-            className="flex cursor-pointer flex-col gap-1 rounded-lg border border-border px-3 py-2.5 transition-colors hover:bg-accent has-[:checked]:border-primary has-[:checked]:bg-primary/10 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring"
+            className="flex cursor-pointer flex-col gap-1 rounded-lg border border-border px-3 py-2.5 transition-colors hover:bg-accent has-[:checked]:border-primary has-[:checked]:bg-primary/10 outline-offset-2 outline-ring has-[:focus-visible]:outline-2"
             key={typeface.id}
           >
             <input
@@ -151,7 +151,7 @@ export function ThemeSwatch({
       <input checked={checked} className="sr-only" name={name} onChange={onSelect} type="radio" value={theme.id} />
       <span
         aria-hidden="true"
-        className="relative flex h-14 flex-col justify-center gap-1.5 rounded-lg px-3 ring-1 ring-border transition-shadow group-hover:ring-foreground/40 group-has-[:checked]:ring-2 group-has-[:checked]:ring-primary group-has-[:focus-visible]:ring-2 group-has-[:focus-visible]:ring-ring"
+        className="relative flex h-14 flex-col justify-center gap-1.5 rounded-lg px-3 ring-1 ring-border transition-shadow group-hover:ring-foreground/40 group-has-[:checked]:ring-2 group-has-[:checked]:ring-primary outline-offset-2 outline-ring group-has-[:focus-visible]:outline-2"
         style={{ backgroundColor: theme.background }}
       >
         <span className="h-1.5 w-3/4 rounded-full opacity-90" style={{ backgroundColor: theme.text }} />

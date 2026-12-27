@@ -27,4 +27,10 @@ export default antfu({
   rules: {
     "react-dom/no-dangerously-set-innerhtml": "off",
   },
+}, {
+  // Tests use Node's built-in runner, which the preset rewrites to vitest.
+  files: ["**/*.test.ts"],
+  rules: {
+    "test/no-import-node-test": "off",
+  },
 });

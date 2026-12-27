@@ -1,5 +1,5 @@
 import type { CustomTheme, ReadingPreferences } from "@rss-boi/shared";
-import { contrastRatio, ensureContrast, lightness, mix, shiftLightness, toHslTriplet } from "./color";
+import { composite, contrastRatio, ensureContrast, fromHslTriplet, lightness, mix, shiftLightness, toHslTriplet } from "./color";
 
 export type ThemeScheme = "dark" | "light";
 export type ThemeTokens = Record<string, string>;
@@ -85,7 +85,11 @@ export const PRESET_THEMES: ThemeDefinition[] = [
 export const DEFAULT_LIGHT_THEME = "daylight";
 export const DEFAULT_DARK_THEME = "midnight";
 
-// Status colours stay fixed per scheme so their meaning never depends on a custom theme.
+// A little over WCAG AA's 4.5, to leave room for rounding into HSL.
+const MINIMUM_TEXT_CONTRAST = 4.6;
+const TINT_ALPHA = 0.15;
+
+// Status hues stay fixed per scheme so their meaning never depends on a custom theme.
 const STATUS_TOKENS: Record<ThemeScheme, ThemeTokens> = {
   dark: {
     "destructive": "0 65% 68%",
@@ -108,13 +112,16 @@ export function getThemeScheme(theme: Pick<ThemeDefinition, "background">): Them
 }
 
 function getAccentTokens(accent: string, background: string): ThemeTokens {
-  const onAccent = contrastRatio(accent, "#ffffff") >= contrastRatio(accent, "#111111")
+  const dark = getThemeScheme({ background }) === "dark"
+    ? mix(background, "#000000", 0.6)
+    : "#111111";
+  const onAccent = contrastRatio(accent, "#ffffff") >= contrastRatio(accent, dark)
     ? "#ffffff"
-    : mix(background, "#000000", 0.6);
+    : dark;
 
   return {
     "primary": toHslTriplet(accent),
-    "primary-foreground": toHslTriplet(onAccent),
+    "primary-foreground": toHslTriplet(ensureContrast(onAccent, [accent], MINIMUM_TEXT_CONTRAST)),
     "ring": toHslTriplet(accent),
   };
 }
@@ -168,10 +175,36 @@ export function deriveThemeTokens(theme: ThemeDefinition): ThemeTokens {
   };
 }
 
+/** `color` adjusted until it reads as text on every surface, and on its own tint over the tinted ones. */
+function getTextColor(color: string, surfaces: string[], tinted: string[]) {
+  return ensureContrast(
+    color,
+    [
+      ...surfaces,
+      ...tinted.map(surface => composite(color, surface, TINT_ALPHA)),
+    ],
+    MINIMUM_TEXT_CONTRAST,
+  );
+}
+
 export function getThemeTokens(theme: ThemeDefinition): ThemeTokens {
+  const tokens = theme.tokens ?? deriveThemeTokens(theme);
+  const status = STATUS_TOKENS[getThemeScheme(theme)];
+  const surfaces = [
+    theme.background,
+    fromHslTriplet(tokens.card!),
+  ];
+  // Badges tint themselves, so a second pass settles the colour against its own new tint.
+  const getStatusColor = (name: string) =>
+    toHslTriplet(getTextColor(getTextColor(fromHslTriplet(status[name]!), surfaces, surfaces), surfaces, surfaces));
+
   return {
-    ...(theme.tokens ?? deriveThemeTokens(theme)),
-    ...STATUS_TOKENS[getThemeScheme(theme)],
+    ...tokens,
+    ...status,
+    "destructive": getStatusColor("destructive"),
+    "primary-text": toHslTriplet(getTextColor(theme.accent, surfaces, [theme.background])),
+    "success": getStatusColor("success"),
+    "warning": getStatusColor("warning"),
   };
 }
 

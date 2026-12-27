@@ -150,3 +150,32 @@ export function toHslTriplet(hex: string) {
   const round = (value: number) => Math.round(value * 10) / 10;
   return `${round((h + 360) % 360)} ${round(s * 100)}% ${round(l * 100)}%`;
 }
+
+/** The reverse of `toHslTriplet`, for measuring tokens that are written by hand. */
+export function fromHslTriplet(triplet: string) {
+  const [h = 0, s = 0, l = 0] = triplet.split(" ").map(Number.parseFloat);
+  const chroma = (s / 100) * Math.min(l / 100, 1 - l / 100);
+  const channel = (offset: number) => {
+    const k = (offset + h / 30) % 12;
+    return 255 * (l / 100 - chroma * Math.max(-1, Math.min(k - 3, 9 - k, 1)));
+  };
+
+  return rgbToHex({
+    r: channel(0),
+    g: channel(8),
+    b: channel(4),
+  });
+}
+
+/** `foreground` painted over `background` at `alpha`, blended in sRGB as browsers do. */
+export function composite(foreground: string, background: string, alpha: number) {
+  const top = hexToRgb(foreground);
+  const bottom = hexToRgb(background);
+  const blend = (channel: keyof Rgb) => top[channel] * alpha + bottom[channel] * (1 - alpha);
+
+  return rgbToHex({
+    r: blend("r"),
+    g: blend("g"),
+    b: blend("b"),
+  });
+}

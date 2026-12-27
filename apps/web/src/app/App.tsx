@@ -739,7 +739,7 @@ function MobileNavLink({
         cn(
           "flex flex-col items-center justify-center gap-1 rounded-2xl px-1 py-2 text-xs font-medium transition-colors md:flex-row md:gap-2 md:py-3 md:text-sm",
           active ?? isActive
-            ? "bg-primary/15 text-primary"
+            ? "bg-primary/15 text-primary-text"
             : "text-muted-foreground hover:bg-accent hover:text-foreground",
         )}
       end={end ?? false}
@@ -2499,7 +2499,7 @@ function FeedsPage() {
                         <div className="flex min-w-0 flex-col gap-1">
                           <div className="flex min-w-0 items-center gap-2">
                             <NavLink
-                              className="min-w-0 truncate font-medium text-foreground transition-colors hover:text-primary"
+                              className="min-w-0 truncate font-medium text-foreground transition-colors hover:text-primary-text"
                               to={`/feeds/${subscription.feed.id}`}
                             >
                               {getFeedLabel(subscription)}
