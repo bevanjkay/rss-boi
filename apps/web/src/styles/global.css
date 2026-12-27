@@ -1,6 +1,17 @@
 @import "tailwindcss";
 
+/* Sized for fingers: any touch-first device, and any window too narrow for
+   the desktop layout. */
+@custom-variant touch {
+  @media (pointer: coarse), (width < 70rem) {
+    @slot;
+  }
+}
+
 @theme {
+  /* Below this the article column is too narrow beside the sidebar and list.
+     Keep in step with `DESKTOP_MEDIA_QUERY` in hooks.ts. */
+  --breakpoint-lg: 70rem;
   --color-background: hsl(var(--background));
   --color-foreground: hsl(var(--foreground));
   --color-card: hsl(var(--card));
@@ -8,6 +19,7 @@
   --color-primary: hsl(var(--primary));
   --color-primary-foreground: hsl(var(--primary-foreground));
   --color-primary-text: hsl(var(--primary-text));
+  --color-primary-tint-text: hsl(var(--primary-tint-text));
   --color-secondary: hsl(var(--secondary));
   --color-secondary-foreground: hsl(var(--secondary-foreground));
   --color-muted: hsl(var(--muted));
@@ -16,8 +28,11 @@
   --color-accent-foreground: hsl(var(--accent-foreground));
   --color-destructive: hsl(var(--destructive));
   --color-destructive-foreground: hsl(var(--destructive-foreground));
+  --color-destructive-tint: hsl(var(--destructive-tint));
   --color-success: hsl(var(--success));
+  --color-success-tint: hsl(var(--success-tint));
   --color-warning: hsl(var(--warning));
+  --color-warning-tint: hsl(var(--warning-tint));
   --color-border: hsl(var(--border));
   --color-input: hsl(var(--input));
   --color-ring: hsl(var(--ring));
@@ -41,7 +56,8 @@
   --card-foreground: 210 20% 94%;
   --primary: 27 73% 52%;
   --primary-foreground: 24 80% 8%;
-  --primary-text: 27 73% 52%;
+  --primary-text: 25 73.8% 52.2%;
+  --primary-tint-text: 25 73.8% 52.2%;
   --secondary: 215 12% 16%;
   --secondary-foreground: 210 20% 86%;
   --muted: 215 12% 16%;
@@ -50,8 +66,11 @@
   --accent-foreground: 210 20% 94%;
   --destructive: 0 65% 68%;
   --destructive-foreground: 0 50% 10%;
+  --destructive-tint: 341.5 13.7% 18.6%;
   --success: 152 55% 58%;
+  --success-tint: 168 22.7% 17.3%;
   --warning: 38 85% 60%;
+  --warning-tint: 37.9 20.4% 18.2%;
   --border: 215 12% 20%;
   --input: 215 10% 43%;
   --ring: 27 73% 52%;
@@ -62,10 +81,10 @@
   --sidebar-border: 215 12% 18%;
   --reading-foreground: 210 16% 85%;
   --reading-font: "Literata Variable", "Iowan Old Style", Georgia, serif;
-  --reading-size-mobile: 17px;
-  --reading-size: 18px;
+  --reading-size-mobile: 1.0625rem;
+  --reading-size: 1.125rem;
   --reading-leading: 1.7;
-  --reading-measure: 68ch;
+  --reading-measure: 34.5em;
   --mobile-header-height: calc(env(safe-area-inset-top) + 3.5rem);
   --mobile-nav-height: calc(env(safe-area-inset-bottom) + 4.25rem);
   color-scheme: dark;
@@ -84,7 +103,8 @@
     --card-foreground: 220 9.7% 12.2%;
     --primary: 24.7 84.6% 38.2%;
     --primary-foreground: 0 0% 100%;
-    --primary-text: 24.4 100% 31.4%;
+    --primary-text: 25.5 100% 32.7%;
+    --primary-tint-text: 24.4 100% 31.4%;
     --secondary: 60 3.8% 89.8%;
     --secondary-foreground: 220 6.1% 19.2%;
     --muted: 60 3.8% 89.8%;
@@ -100,10 +120,13 @@
     --sidebar-accent-foreground: 220 9.7% 12.2%;
     --sidebar-border: 60 2.4% 83.5%;
     --reading-foreground: 216 4.8% 20.6%;
-    --destructive: 359.1 66.7% 41.2%;
+    --destructive: 0 61.8% 44.1%;
     --destructive-foreground: 0 0% 100%;
+    --destructive-tint: 0 44.7% 90.8%;
     --success: 153.5 73.2% 24.9%;
-    --warning: 30.4 100% 28.6%;
+    --success-tint: 150 23.3% 88.2%;
+    --warning: 31.6 100% 29.8%;
+    --warning-tint: 32.5 41.4% 88.6%;
 
     color-scheme: light;
   }
@@ -128,9 +151,29 @@
     -webkit-tap-highlight-color: transparent;
   }
 
+  :focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
+
   ::selection {
     background-color: hsl(var(--primary) / 0.35);
     color: hsl(var(--foreground));
+  }
+}
+
+/* The article column. Its width is set in the article's own font size, so
+   everything that isn't article text resets its font inside it. */
+.reading-column {
+  box-sizing: content-box;
+  max-width: var(--reading-measure);
+  font-family: var(--font-reading);
+  font-size: var(--reading-size-mobile);
+}
+
+@media (min-width: 640px) {
+  .reading-column {
+    font-size: var(--reading-size);
   }
 }
 
@@ -151,18 +194,19 @@
   }
 }
 
-/* Article titles scale with the reader's text size. */
+/* Article titles grow with the reader's text size, but more slowly. */
 .reading-title {
   font-family: var(--reading-font);
-  font-size: calc(var(--reading-size-mobile) * 1.65);
+  font-size: calc(var(--reading-size-mobile) * 0.9 + 0.8rem);
   font-weight: 600;
   line-height: 1.15;
   letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
 }
 
 @media (min-width: 640px) {
   .reading-title {
-    font-size: calc(var(--reading-size) * 1.9);
+    font-size: calc(var(--reading-size) * 1.1 + 0.9rem);
   }
 }
 
@@ -250,8 +294,6 @@
 .prose-article blockquote {
   border-left: 2px solid hsl(var(--border));
   padding-left: 1.1em;
-  font-style: italic;
-  color: hsl(var(--muted-foreground));
 }
 
 .prose-article hr {

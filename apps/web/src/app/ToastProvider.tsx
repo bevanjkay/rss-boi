@@ -1,14 +1,19 @@
-import type { ToastTone } from "./toast-context";
+import type { ToastAction, ToastTone } from "./toast-context";
 import { AlertCircle, Check, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ToastContext } from "./toast-context";
 
 interface Toast {
+  action: ToastAction | undefined;
   id: number;
   message: string;
   tone: ToastTone;
 }
+
+const TOAST_DURATION_MS = 5000;
+const ACTION_TOAST_DURATION_MS = 10_000;
 
 function ToastItem({
   onDismiss,
@@ -17,18 +22,24 @@ function ToastItem({
   onDismiss: (id: number) => void;
   toast: Toast;
 }) {
-  const [isPaused, setIsPaused] = useState(false);
+  const [isHovered, setIsHovered] = useState(false);
+  const [hasFocus, setHasFocus] = useState(false);
+  const isPaused = isHovered || hasFocus;
 
   // Errors stay until dismissed; confirmations pause while hovered or focused.
   useEffect(() => {
     if (toast.tone === "error" || isPaused)
       return;
 
-    const timeout = window.setTimeout(onDismiss, 5000, toast.id);
+    const duration = toast.action
+      ? ACTION_TOAST_DURATION_MS
+      : TOAST_DURATION_MS;
+    const timeout = window.setTimeout(onDismiss, duration, toast.id);
     return () => window.clearTimeout(timeout);
   }, [
     isPaused,
     onDismiss,
+    toast.action,
     toast.id,
     toast.tone,
   ]);
@@ -43,19 +54,34 @@ function ToastItem({
       )}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget))
-          setIsPaused(false);
+          setHasFocus(false);
       }}
-      onFocus={() => setIsPaused(true)}
-      onMouseEnter={() => setIsPaused(true)}
-      onMouseLeave={() => setIsPaused(false)}
+      onFocus={() => setHasFocus(true)}
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
     >
       {toast.tone === "error"
         ? <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
         : <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />}
       <p className="min-w-0 flex-1 break-words py-px">{toast.message}</p>
+      {toast.action
+        ? (
+            <Button
+              className="-my-1.5 text-primary-text hover:text-primary-text touch:-my-3"
+              onClick={() => {
+                toast.action?.onClick();
+                onDismiss(toast.id);
+              }}
+              size="sm"
+              variant="ghost"
+            >
+              {toast.action.label}
+            </Button>
+          )
+        : null}
       <button
         aria-label="Dismiss"
-        className="-my-1 rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-lg:-my-2 max-lg:p-2.5"
+        className="-my-1 rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring touch:-my-3 touch:p-3.5"
         onClick={() => onDismiss(toast.id)}
         type="button"
       >
@@ -71,15 +97,24 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   const dismissToast = useCallback((id: number) => {
     setToasts(current => current.filter(toast => toast.id !== id));
   }, []);
-  const showToast = useCallback((message: string, tone: ToastTone = "default") => {
+  const showToast = useCallback((message: string, tone: ToastTone = "default", action?: ToastAction) => {
     nextIdRef.current += 1;
     const id = nextIdRef.current;
 
+    // The same message again replaces the first, so a failing server can't
+    // stack them up. One with an action stays: each undoes something different.
     setToasts(current => [
-      ...current.slice(-2),
-      { id, message, tone },
+      ...current.filter(toast => toast.action || toast.message !== message).slice(-2),
+      {
+        action,
+        id,
+        message,
+        tone,
+      },
     ]);
-  }, []);
+
+    return () => dismissToast(id);
+  }, [dismissToast]);
 
   return (
     <ToastContext value={showToast}>

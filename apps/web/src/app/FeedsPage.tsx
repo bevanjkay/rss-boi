@@ -1,8 +1,8 @@
 import type { SubscriptionDto, SubscriptionTransferDto } from "@rss-boi/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, Clock, Download, RefreshCw, Rss, Search, Upload, WifiOff } from "lucide-react";
-import { useCallback, useId, useMemo, useRef, useState } from "react";
-import { NavLink } from "react-router-dom";
+import { AlertCircle, Clock, Download, RefreshCw, Rss, Search, Upload } from "lucide-react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { NavLink, useLocation, useSearchParams } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -10,11 +10,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { EmptyState, FormError, PageHeader, StatusNotice } from "./common";
+import { EmptyState, FormError, LoadError, LoadingNotice, PageHeader } from "./common";
+import { ConfirmDialog } from "./ConfirmDialog";
 import { downloadBlob } from "./dom";
-import { getErrorMessage, getQueryErrorMessage } from "./errors";
+import { getErrorMessage } from "./errors";
+import { normalizeAddress } from "./feed-errors";
 import { getFeedHealth, getFeedLabel, isFeedFailing, sortSubscriptions } from "./feeds";
-import { useOnlineStatus } from "./hooks";
 import { READER_STALE_TIME_MS } from "./queries";
 import { useToast } from "./toast-context";
 
@@ -30,7 +31,10 @@ function SubscriptionForm({
   const queryClient = useQueryClient();
   const showToast = useToast();
   const id = useId();
-  const [url, setUrl] = useState(subscription?.feed.url ?? "");
+  const addressRef = useRef<HTMLInputElement | null>(null);
+  const { hash } = useLocation();
+  const [address, setAddress] = useState(subscription?.feed.url ?? "");
+  const [hasInvalidAddress, setHasInvalidAddress] = useState(false);
   const [displayName, setDisplayName] = useState(subscription?.displayName ?? "");
   const [includeInAggregateViews, setIncludeInAggregateViews] = useState(subscription?.includeInAggregateViews ?? true);
   const [overridePollMinutes, setOverridePollMinutes] = useState<number | "">(subscription?.overridePollMinutes ?? "");
@@ -39,7 +43,7 @@ function SubscriptionForm({
     && (!subscription.includeInAggregateViews || subscription.overridePollMinutes !== null || subscription.overrideFetchTimeoutSeconds !== null);
 
   const mutation = useMutation({
-    mutationFn: () => {
+    mutationFn: (url: string) => {
       const input = {
         displayName: displayName || null,
         includeInAggregateViews,
@@ -58,7 +62,7 @@ function SubscriptionForm({
     },
     onSuccess: async (saved) => {
       if (!subscription) {
-        setUrl("");
+        setAddress("");
         setDisplayName("");
         setIncludeInAggregateViews(true);
         setOverridePollMinutes("");
@@ -77,27 +81,53 @@ function SubscriptionForm({
     },
   });
 
+  // Links elsewhere in the app lead straight to the form with `/feeds#add`.
+  useEffect(() => {
+    if (!subscription && hash === "#add")
+      addressRef.current?.focus();
+  }, [hash, subscription]);
+
   return (
     <form
       className="grid gap-4"
       onSubmit={(event) => {
         event.preventDefault();
-        mutation.mutate();
+        const url = normalizeAddress(address);
+        setHasInvalidAddress(!url);
+
+        if (url)
+          mutation.mutate(url);
+        else
+          addressRef.current?.focus();
       }}
     >
       <div className="grid gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <div className="grid gap-2">
-          <Label htmlFor={`${id}-url`}>Feed URL</Label>
+        <div className="grid content-start gap-2">
+          <Label htmlFor={`${id}-url`}>{subscription ? "Feed address" : "Website or feed address"}</Label>
           <Input
+            aria-describedby={`${id}-url-hint`}
+            aria-invalid={hasInvalidAddress}
+            autoCapitalize="none"
+            autoFocus={!!subscription}
             id={`${id}-url`}
             inputMode="url"
-            onChange={event => setUrl(event.target.value)}
-            placeholder="https://example.com/feed.xml"
+            onChange={(event) => {
+              setAddress(event.target.value);
+              setHasInvalidAddress(false);
+            }}
+            placeholder="example.com"
+            ref={addressRef}
             required
-            value={url}
+            spellCheck={false}
+            value={address}
           />
+          <p className={cn("text-xs", hasInvalidAddress ? "text-destructive" : "text-muted-foreground")} id={`${id}-url-hint`} role={hasInvalidAddress ? "alert" : undefined}>
+            {hasInvalidAddress
+              ? "That isn't a web address. Try something like example.com."
+              : "Paste a site's address and RSS Boi will look for its feed."}
+          </p>
         </div>
-        <div className="grid gap-2">
+        <div className="grid content-start gap-2">
           <Label htmlFor={`${id}-name`}>Name (optional)</Label>
           <Input
             id={`${id}-name`}
@@ -108,7 +138,7 @@ function SubscriptionForm({
         </div>
       </div>
       <details className="group" open={hasAdvancedOverrides || undefined}>
-        <summary className="w-fit cursor-pointer select-none rounded-md text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <summary className="-my-1 w-fit cursor-pointer select-none rounded-md py-1 text-sm touch:-my-3 touch:py-3 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           Advanced options
         </summary>
         <div className="mt-4 grid gap-4">
@@ -118,6 +148,7 @@ function SubscriptionForm({
               <Input
                 id={`${id}-interval`}
                 inputMode="numeric"
+                max={1440}
                 min={5}
                 onChange={event => setOverridePollMinutes(event.target.value
                   ? Number(event.target.value)
@@ -163,7 +194,7 @@ function SubscriptionForm({
       <div className="flex gap-2">
         <Button disabled={mutation.isPending} type="submit">
           {mutation.isPending
-            ? (subscription ? "Saving..." : "Adding...")
+            ? (subscription ? "Saving..." : "Looking for the feed...")
             : (subscription ? "Save changes" : "Add feed")}
         </Button>
         {onCancel
@@ -182,9 +213,8 @@ function SubscriptionForm({
   );
 }
 
-export function FeedsPage() {
+export default function FeedsPage() {
   const queryClient = useQueryClient();
-  const isOnline = useOnlineStatus();
   const showToast = useToast();
   const subscriptionsQuery = useQuery({
     queryFn: api.getSubscriptions,
@@ -194,7 +224,11 @@ export function FeedsPage() {
   });
   const subscriptions = useMemo(() => subscriptionsQuery.data ?? [], [subscriptionsQuery.data]);
   const importInputRef = useRef<HTMLInputElement | null>(null);
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const editingId = searchParams.get("edit");
+  const lastEditedIdRef = useRef<string | null>(null);
+  const [removing, setRemoving] = useState<SubscriptionDto | null>(null);
   const [search, setSearch] = useState("");
   const [showFailingOnly, setShowFailingOnly] = useState(false);
 
@@ -222,13 +256,34 @@ export function FeedsPage() {
     });
   }, [search, showFailingOnly, sortedSubscriptions]);
 
+  const setEditingId = useCallback((subscriptionId: string | null) => {
+    setSearchParams(subscriptionId
+      ? { edit: subscriptionId }
+      : {}, { replace: true });
+  }, [setSearchParams]);
+
+  // The form replaces the row it was opened from, so hand focus back to that
+  // row's button when it closes.
+  useEffect(() => {
+    if (editingId) {
+      lastEditedIdRef.current = editingId;
+      return;
+    }
+
+    if (lastEditedIdRef.current)
+      listRef.current?.querySelector<HTMLElement>(`[data-edit="${CSS.escape(lastEditedIdRef.current)}"]`)?.focus();
+
+    lastEditedIdRef.current = null;
+  }, [editingId]);
+
   const deleteMutation = useMutation({
     mutationFn: (subscription: SubscriptionDto) => api.deleteSubscription(subscription.id),
     onError: (error, subscription) => {
-      showToast(`Couldn't remove ${getFeedLabel(subscription)}. ${getErrorMessage(error, "Try again.")}`, "error");
+      showToast(`Couldn't remove ${getFeedLabel(subscription)}. ${getErrorMessage(error)}`, "error");
     },
     onSuccess: async (_, subscription) => {
       showToast(`Removed ${getFeedLabel(subscription)}.`);
+      listRef.current?.focus();
       await queryClient.invalidateQueries({
         queryKey: ["subscriptions"],
       });
@@ -241,7 +296,7 @@ export function FeedsPage() {
   const refreshMutation = useMutation({
     mutationFn: (subscription: SubscriptionDto) => api.refreshSubscription(subscription.id),
     onError: (error, subscription) => {
-      showToast(`Couldn't refresh ${getFeedLabel(subscription)}. ${getErrorMessage(error, "Try again.")}`, "error");
+      showToast(`Couldn't refresh ${getFeedLabel(subscription)}. ${getErrorMessage(error)}`, "error");
     },
     onSuccess: async (_, subscription) => {
       showToast(`Checking ${getFeedLabel(subscription)} for new posts.`);
@@ -256,7 +311,7 @@ export function FeedsPage() {
   const exportMutation = useMutation({
     mutationFn: api.exportSubscriptions,
     onError: (error) => {
-      showToast(`Couldn't export your feeds. ${getErrorMessage(error, "Try again.")}`, "error");
+      showToast(`Couldn't export your feeds. ${getErrorMessage(error)}`, "error");
     },
     onSuccess: (payload) => {
       const blob = new Blob([`${JSON.stringify(payload, null, 2)}\n`], { type: "application/json" });
@@ -271,7 +326,7 @@ export function FeedsPage() {
   const importMutation = useMutation({
     mutationFn: (payload: SubscriptionTransferDto) => api.importSubscriptions(payload),
     onError: (error) => {
-      showToast(`Couldn't import feeds. ${getErrorMessage(error, "Try again.")}`, "error");
+      showToast(`Couldn't import feeds. ${getErrorMessage(error)}`, "error");
     },
     onSuccess: async (result) => {
       showToast(`Imported feeds: ${result.created} added, ${result.updated} updated.`);
@@ -299,7 +354,7 @@ export function FeedsPage() {
       importMutation.mutate(payload);
     }
     catch {
-      showToast("That file isn't an RSS Boi feed export. Choose a .json file exported from the Feeds page.", "error");
+      showToast("That file isn't an RSS Boi feed export. Choose a .json file exported from this page.", "error");
     }
   }, [importMutation, showToast]);
 
@@ -336,17 +391,11 @@ export function FeedsPage() {
           </>
         )}
         description="Add and manage the feeds you follow. Your list and read state are private to your account."
-        title="Feeds"
+        title="Manage feeds"
       />
 
       {subscriptionsQuery.error && subscriptions.length
-        ? (
-            <StatusNotice
-              body={getQueryErrorMessage(subscriptionsQuery.error, isOnline)}
-              icon={WifiOff}
-              title="Couldn't refresh your feeds"
-            />
-          )
+        ? <LoadError error={subscriptionsQuery.error} onRetry={() => void subscriptionsQuery.refetch()} title="Couldn't refresh your feeds" />
         : null}
 
       <Card>
@@ -360,40 +409,40 @@ export function FeedsPage() {
 
       <Card>
         <CardContent className="p-0">
-          <div className="grid grid-cols-1">
-            <div className="flex flex-col gap-3 border-b border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="relative w-full sm:max-w-xs">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  aria-label="Search feeds"
-                  className="pl-9"
-                  onChange={event => setSearch(event.target.value)}
-                  placeholder="Search feeds"
-                  type="search"
-                  value={search}
-                />
-              </div>
-              <Button
-                aria-pressed={showFailingOnly}
-                onClick={() => setShowFailingOnly(current => !current)}
-                size="sm"
-                variant={showFailingOnly ? "default" : "outline"}
-              >
-                <AlertCircle className="h-3.5 w-3.5" />
-                {failingCount > 0
-                  ? `Errors only (${failingCount})`
-                  : "Errors only"}
-              </Button>
-            </div>
+          <div className="grid grid-cols-1 outline-none" ref={listRef} tabIndex={-1}>
+            {subscriptions.length
+              ? (
+                  <div className="flex flex-col gap-3 border-b border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="relative w-full sm:max-w-xs">
+                      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                      <Input
+                        aria-label="Search feeds"
+                        className="pl-9"
+                        onChange={event => setSearch(event.target.value)}
+                        placeholder="Search feeds"
+                        type="search"
+                        value={search}
+                      />
+                    </div>
+                    <Button
+                      aria-pressed={showFailingOnly}
+                      onClick={() => setShowFailingOnly(current => !current)}
+                      size="sm"
+                      variant={showFailingOnly ? "default" : "outline"}
+                    >
+                      <AlertCircle className="h-3.5 w-3.5" />
+                      {failingCount > 0
+                        ? `Failing only (${failingCount})`
+                        : "Failing only"}
+                    </Button>
+                  </div>
+                )
+              : null}
 
             {subscriptionsQuery.error && !subscriptions.length
               ? (
                   <div className="p-4">
-                    <StatusNotice
-                      body={getQueryErrorMessage(subscriptionsQuery.error, isOnline)}
-                      icon={WifiOff}
-                      title="Your feeds are unavailable right now"
-                    />
+                    <LoadError error={subscriptionsQuery.error} onRetry={() => void subscriptionsQuery.refetch()} title="Couldn't load your feeds" />
                   </div>
                 )
               : visibleSubscriptions.length
@@ -421,7 +470,7 @@ export function FeedsPage() {
                         <div className="flex min-w-0 flex-col gap-1">
                           <div className="flex min-w-0 items-center gap-2">
                             <NavLink
-                              className="min-w-0 truncate font-medium text-foreground transition-colors hover:text-primary-text"
+                              className="min-w-0 truncate rounded-md font-medium text-foreground outline-ring transition-colors hover:text-primary-text focus-visible:outline-2 touch:-my-2.5 touch:py-2.5"
                               to={`/feeds/${subscription.feed.id}`}
                             >
                               {getFeedLabel(subscription)}
@@ -457,6 +506,8 @@ export function FeedsPage() {
                         </div>
                         <div className="flex flex-wrap gap-1">
                           <Button
+                            aria-label={`Edit ${getFeedLabel(subscription)}`}
+                            data-edit={subscription.id}
                             onClick={() => setEditingId(subscription.id)}
                             size="sm"
                             variant="outline"
@@ -464,6 +515,7 @@ export function FeedsPage() {
                             Edit
                           </Button>
                           <Button
+                            aria-label={`Refresh ${getFeedLabel(subscription)}`}
                             disabled={isRefreshing}
                             onClick={() => refreshMutation.mutate(subscription)}
                             size="sm"
@@ -473,13 +525,10 @@ export function FeedsPage() {
                             Refresh
                           </Button>
                           <Button
+                            aria-label={`Remove ${getFeedLabel(subscription)}`}
                             className="text-destructive hover:text-destructive"
                             disabled={deleteMutation.isPending && deleteMutation.variables?.id === subscription.id}
-                            onClick={() => {
-                              // eslint-disable-next-line no-alert
-                              if (window.confirm(`Remove ${getFeedLabel(subscription)} from your feeds?`))
-                                deleteMutation.mutate(subscription);
-                            }}
+                            onClick={() => setRemoving(subscription)}
                             size="sm"
                             variant="ghost"
                           >
@@ -497,20 +546,17 @@ export function FeedsPage() {
                           : "Try a different search, or clear the filters."}
                         icon={Search}
                         title={showFailingOnly && !search.trim()
-                          ? "No errors"
+                          ? "Nothing failing"
                           : "No matching feeds"}
                       />
                     )
                   : subscriptionsQuery.isLoading
                     ? (
-                        <div className="flex items-center justify-center py-12 text-sm text-muted-foreground">
-                          <RefreshCw className="mr-2 h-4 w-4 animate-spin motion-reduce:animate-none" />
-                          Loading feeds...
-                        </div>
+                        <LoadingNotice>Loading feeds...</LoadingNotice>
                       )
                     : (
                         <EmptyState
-                          body="Paste a feed URL above to start collecting posts."
+                          body="Add a site you like above, and its posts will start landing here."
                           icon={Rss}
                           title="No feeds yet"
                         />
@@ -518,6 +564,21 @@ export function FeedsPage() {
           </div>
         </CardContent>
       </Card>
+
+      {removing
+        ? (
+            <ConfirmDialog
+              body="Its posts will leave your lists, and the name and settings you gave it will be forgotten. Other people on this server keep theirs."
+              confirmLabel="Remove feed"
+              onCancel={() => setRemoving(null)}
+              onConfirm={() => {
+                deleteMutation.mutate(removing);
+                setRemoving(null);
+              }}
+              title={`Remove ${getFeedLabel(removing)}?`}
+            />
+          )
+        : null}
     </div>
   );
 }

@@ -1,23 +1,24 @@
 import type { EntryDto, EntryListDto, EntryListItemDto, SubscriptionDto } from "@rss-boi/shared";
 import type { InfiniteData, QueryKey } from "@tanstack/react-query";
-import type { ArticleTransition } from "./ArticlePanel";
+import type { ArticleEnd, ArticleTransition } from "./ArticlePanel";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarDays, CheckCheck, Inbox, RefreshCw, Rss, Terminal } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { BookOpen, CalendarDays, CheckCheck, Inbox, Pencil, RefreshCw, Rss, Terminal } from "lucide-react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { EntryDetailPanel } from "./ArticlePanel";
+import { ArticlePanel } from "./ArticlePanel";
 import { EmptyState, PageHeader } from "./common";
 import { DebugPanel } from "./DebugPanel";
 import { isDialogOpen, isEditableTarget } from "./dom";
+import { isPositionLoaded, toListItem, withEntry } from "./entries";
 import { EntryListPanel } from "./EntryList";
-import { getErrorMessage, getQueryErrorMessage } from "./errors";
+import { getErrorMessage } from "./errors";
 import { getFeedHealth, getFeedLabel } from "./feeds";
 import { getTodayRange } from "./format";
-import { useIsDesktop, useKeyboardShortcutsEnabled, useOnlineStatus } from "./hooks";
+import { useIsDesktop, useKeyboardShortcutsEnabled } from "./hooks";
 import { READER_STALE_TIME_MS } from "./queries";
 import { useToast } from "./toast-context";
 
@@ -29,16 +30,50 @@ const READ_STATE_MUTATION_KEY = ["entry-read-state"];
 
 const READ_STATE_MUTATION_SCOPE = { id: "entry-read-state" };
 
+// How far to page through the list for an article opened by link.
+const MAX_CATCH_UP_PAGES = 8;
+
+const MARK_ALL_CONFIRM_MS = 6000;
+
+interface ReaderLocationState {
+  openedFromList: boolean;
+}
+
 interface ReadStateTarget {
   feed: { id: string };
   id: string;
   isRead: boolean;
 }
 
+type ReaderMode = "all" | "today" | "unread";
+
+const VIEW_TITLES: Record<ReaderMode, string> = {
+  all: "All posts",
+  today: "Today",
+  unread: "Unread",
+};
+
+const VIEW_DESCRIPTIONS: Record<ReaderMode, string> = {
+  all: "The latest posts from all your feeds.",
+  today: "Everything your feeds published today.",
+  unread: "Posts you haven't read yet, newest first.",
+};
+
+/** Which article is open, its neighbours, and what follows it. */
+interface OpenArticle {
+  end: ArticleEnd;
+  entry: EntryDto | null;
+  error: unknown;
+  id: string | null;
+  next: EntryListItemDto | null;
+  preview: EntryListItemDto | null;
+  previous: EntryListItemDto | null;
+  transition: ArticleTransition;
+}
+
 function ReaderView({
-  canMarkAllRead,
-  debugPanel,
-  detailError,
+  article,
+  diagnostics,
   emptyState,
   entries,
   entriesError,
@@ -46,96 +81,55 @@ function ReaderView({
   feedLabelsByFeedId,
   feedName,
   hasMoreEntries,
+  isCaughtUp,
   isDesktop,
-  isDetailLoading,
   isEntriesLoading,
   isLoadingMoreEntries,
   isMarkAllArmed,
-  isMarkingAllRead,
+  markAll,
   mode,
-  nextEntry,
-  onCloseDetail,
+  onCloseArticle,
   onLoadMoreEntries,
-  onMarkAllRead,
   onNext,
   onPrefetch,
   onPrevious,
-  onRefresh,
+  onRetryArticle,
+  onRetryEntries,
   onSelect,
-  onToggleDebug,
   onToggleRead,
-  articleTransition,
-  previousEntry,
-  refreshLabel,
-  selectedEntry,
-  selectedId,
-  showDebug,
-  unreadCount,
+  subscriptionActions,
 }: {
-  canMarkAllRead?: boolean;
-  debugPanel?: React.ReactNode;
-  detailError: string | null;
+  article: OpenArticle;
+  diagnostics: React.ReactNode;
   emptyState: React.ReactNode;
   entries: EntryListItemDto[];
-  entriesError: string | null;
+  entriesError: unknown;
   feedHealth: ReturnType<typeof getFeedHealth> | undefined;
   feedLabelsByFeedId: ReadonlyMap<string, string>;
   feedName: string | undefined;
-  hasMoreEntries?: boolean | undefined;
+  hasMoreEntries: boolean;
+  isCaughtUp: boolean;
   isDesktop: boolean;
-  isDetailLoading: boolean;
   isEntriesLoading: boolean;
-  isLoadingMoreEntries?: boolean | undefined;
+  isLoadingMoreEntries: boolean;
   isMarkAllArmed: boolean;
-  isMarkingAllRead: boolean;
-  mode: "all" | "today" | "unread";
-  nextEntry: EntryListItemDto | null;
-  onCloseDetail: () => void;
-  onLoadMoreEntries?: (() => void) | undefined;
-  onMarkAllRead?: (() => void) | undefined;
+  markAll: { isDisabled: boolean; label: string; onPress: () => void };
+  mode: ReaderMode;
+  onCloseArticle: () => void;
+  onLoadMoreEntries: () => void;
   onNext: () => void;
   onPrefetch: (entryId: string) => void;
   onPrevious: () => void;
-  onRefresh?: (() => void) | undefined;
+  onRetryArticle: () => void;
+  onRetryEntries: () => void;
   onSelect: (entryId: string) => void;
-  onToggleDebug?: (() => void) | undefined;
   onToggleRead: (entry: EntryDto) => void;
-  articleTransition: ArticleTransition;
-  previousEntry: EntryListItemDto | null;
-  refreshLabel?: string | undefined;
-  selectedEntry: EntryDto | null;
-  selectedId: string | null;
-  showDebug?: boolean;
-  unreadCount: number;
+  subscriptionActions: React.ReactNode;
 }) {
-  const title = feedName
-    ?? (mode === "unread"
-      ? "Unread"
-      : mode === "today"
-        ? "Today"
-        : "All entries");
-  const description = feedName
-    ? feedHealth?.detail
-    : mode === "unread"
-      ? "Posts you haven't read yet, newest first."
-      : mode === "today"
-        ? "Everything your feeds published today."
-        : "The latest posts from all your feeds.";
-  const isMobileDetailOpen = !isDesktop && !!selectedId;
+  const shortcutsEnabled = useKeyboardShortcutsEnabled();
+  const isMobileArticleOpen = !isDesktop && !!article.id;
   const lastOpenedEntryIdRef = useRef<string | null>(null);
-  const hasActions = !!(onRefresh || onMarkAllRead || onToggleDebug);
-  const detailProps = {
-    entry: selectedEntry,
-    error: detailError,
-    feedLabelsByFeedId,
-    isLoading: isDetailLoading,
-    nextEntry,
-    onNext,
-    onPrevious,
-    onToggleRead,
-    previousEntry,
-    transition: articleTransition,
-  };
+  const caughtUp = <EmptyState body="Nothing left to read. The Boi will keep watch and new posts will land here." showBoi title="All caught up" />;
   const listPanel = (
     <EntryListPanel
       emptyState={emptyState}
@@ -145,18 +139,58 @@ function ReaderView({
       hasMore={hasMoreEntries}
       isLoading={isEntriesLoading}
       isLoadingMore={isLoadingMoreEntries}
+      notice={isCaughtUp && !isDesktop
+        ? caughtUp
+        : null}
       onLoadMore={onLoadMoreEntries}
       onPrefetch={onPrefetch}
+      onRetry={onRetryEntries}
       onSelect={onSelect}
-      selectedId={selectedId}
+      selectedId={article.id}
+      showDays={mode !== "today" && !feedName}
+      showFeeds={!feedName}
     />
   );
+  const articlePanel = (
+    <ArticlePanel
+      articleId={article.id}
+      emptyState={isEntriesLoading
+        ? null
+        : isCaughtUp
+          ? caughtUp
+          : (
+              <EmptyState
+                body={shortcutsEnabled
+                  ? "Pick a post from the list, or press j to start reading."
+                  : "Pick a post from the list to start reading."}
+                icon={BookOpen}
+                title="Nothing open yet"
+              />
+            )}
+      end={article.end}
+      entry={article.entry}
+      error={article.error}
+      feedLabelsByFeedId={feedLabelsByFeedId}
+      isMobile={!isDesktop}
+      nextEntry={article.next}
+      onBack={onCloseArticle}
+      onNext={onNext}
+      onPrevious={onPrevious}
+      onRetry={onRetryArticle}
+      onToggleRead={onToggleRead}
+      preview={article.preview}
+      previousEntry={article.previous}
+      transition={article.transition}
+    />
+  );
+  // With nothing to pick from, the list's message has the page to itself.
+  const isListOnly = !article.id && !entries.length && !isEntriesLoading;
 
-  // Closing the mobile article unmounts the focused overlay, so hand focus
-  // back to the row it was opened from instead of dropping it on <body>.
+  // Closing an article removes whatever had focus in it, so hand focus back to
+  // the row it was opened from instead of dropping it on <body>.
   useEffect(() => {
-    if (isMobileDetailOpen) {
-      lastOpenedEntryIdRef.current = selectedId;
+    if (article.id) {
+      lastOpenedEntryIdRef.current = article.id;
       return;
     }
 
@@ -165,89 +199,78 @@ function ReaderView({
 
     if (entryId)
       document.querySelector<HTMLElement>(`[data-entry-id="${CSS.escape(entryId)}"]`)?.focus();
-  }, [isMobileDetailOpen, selectedId]);
+  }, [article.id]);
 
   return (
     <div className="flex flex-col gap-4 sm:gap-5 lg:min-h-[36rem] lg:flex-1">
-      {isDesktop || !isMobileDetailOpen
-        ? (
-            <PageHeader
-              actions={hasActions
-                ? (
-                    <>
-                      {feedHealth && feedHealth.label !== "Healthy"
-                        ? <Badge variant={feedHealth.variant}>{feedHealth.label}</Badge>
-                        : null}
-                      {onMarkAllRead
-                        ? (
-                            <Button
-                              disabled={!canMarkAllRead}
-                              onClick={onMarkAllRead}
-                              size="sm"
-                              title="Mark all as read (Shift+A)"
-                              variant={isMarkAllArmed ? "default" : "outline"}
-                            >
-                              <CheckCheck className="h-4 w-4" />
-                              {isMarkingAllRead
-                                ? "Marking..."
-                                : isMarkAllArmed
-                                  ? `Mark ${unreadCount} as read?`
-                                  : "Mark all as read"}
-                            </Button>
-                          )
-                        : null}
-                      {onRefresh
-                        ? (
-                            <Button onClick={onRefresh} size="sm" variant="outline">
-                              <RefreshCw className="h-4 w-4" />
-                              {refreshLabel ?? "Refresh now"}
-                            </Button>
-                          )
-                        : null}
-                      {onToggleDebug
-                        ? (
-                            <Button aria-pressed={showDebug} onClick={onToggleDebug} size="sm" variant="ghost">
-                              <Terminal className="h-4 w-4" />
-                              Diagnostics
-                            </Button>
-                          )
-                        : null}
-                    </>
-                  )
-                : undefined}
-              description={description}
-              title={title}
-            />
-          )
-        : null}
+      <p className="sr-only" role="status">
+        {isMarkAllArmed
+          ? `${markAll.label} Press again to confirm, or Escape to cancel.`
+          : ""}
+      </p>
+
+      <div className="contents" inert={isMobileArticleOpen}>
+        <PageHeader
+          actions={subscriptionActions}
+          badge={feedHealth && feedHealth.label !== "Healthy"
+            ? <Badge variant={feedHealth.variant}>{feedHealth.label}</Badge>
+            : null}
+          description={feedName
+            ? feedHealth?.detail
+            : isDesktop
+              ? VIEW_DESCRIPTIONS[mode]
+              : null}
+          mainAction={isListOnly
+            ? null
+            : (
+                <Button
+                  aria-label={markAll.label}
+                  className={isMarkAllArmed ? undefined : "max-md:px-3.5"}
+                  disabled={markAll.isDisabled}
+                  onClick={markAll.onPress}
+                  size="sm"
+                  title="Mark all as read (Shift+A)"
+                  variant={isMarkAllArmed
+                    ? "default"
+                    : isDesktop
+                      ? "outline"
+                      : "ghost"}
+                >
+                  <CheckCheck />
+                  <span className={isMarkAllArmed ? undefined : "max-md:sr-only"}>{markAll.label}</span>
+                </Button>
+              )}
+          title={feedName ?? VIEW_TITLES[mode]}
+        />
+
+        {diagnostics}
+      </div>
 
       {isDesktop
         ? (
-            <div className="grid min-h-[28rem] flex-1 grid-cols-[clamp(280px,32%,400px)_minmax(0,1fr)] grid-rows-[minmax(0,1fr)] gap-4">
+            <div
+              className={cn(
+                "grid min-h-[28rem] flex-1 grid-rows-[minmax(0,1fr)] gap-4",
+                isListOnly
+                  ? "grid-cols-1"
+                  : "grid-cols-[clamp(280px,32%,400px)_minmax(0,1fr)]",
+              )}
+            >
               {listPanel}
-              <EntryDetailPanel {...detailProps} />
+              {isListOnly ? null : articlePanel}
             </div>
           )
         : (
-            <div className="relative min-h-[calc(100dvh-13rem)]">
-              <div
-                className={cn("h-full transition-opacity", isMobileDetailOpen ? "pointer-events-none opacity-0" : "opacity-100")}
-                inert={isMobileDetailOpen}
-              >
+            <>
+              <div className="min-h-[calc(100dvh-13rem)]" inert={isMobileArticleOpen}>
                 {listPanel}
               </div>
 
-              {isMobileDetailOpen
-                ? (
-                    <div className="sheet-enter fixed inset-x-0 bottom-[var(--mobile-nav-height)] top-[var(--mobile-header-height)] z-20">
-                      <EntryDetailPanel {...detailProps} isMobile onBack={onCloseDetail} />
-                    </div>
-                  )
+              {isMobileArticleOpen
+                ? <div className="sheet-enter fixed inset-0 z-50 bg-card">{articlePanel}</div>
                 : null}
-            </div>
+            </>
           )}
-
-      {debugPanel}
     </div>
   );
 }
@@ -271,7 +294,7 @@ export function FeedRoute({
         <EmptyState
           action={(
             <Button asChild variant="outline">
-              <Link to="/feeds">Go to Feeds</Link>
+              <Link to="/feeds">Manage feeds</Link>
             </Button>
           )}
           body="This feed isn't in your list. It may have been removed."
@@ -308,14 +331,14 @@ function getReaderEmptyState({
 }: {
   feedName: string | undefined;
   hasNoSubscriptions: boolean;
-  mode: "all" | "today" | "unread";
+  mode: ReaderMode;
 }) {
   if (hasNoSubscriptions) {
     return (
       <EmptyState
         action={(
           <Button asChild>
-            <Link to="/feeds">Add a feed</Link>
+            <Link to="/feeds#add">Add a feed</Link>
           </Button>
         )}
         body="Give the Boi something to read. Follow a blog, newsletter or news site and its posts will show up here."
@@ -352,7 +375,7 @@ export function ReaderRoute({
   feedId: string | undefined;
   feedLabelsByFeedId: ReadonlyMap<string, string>;
   feedName: string | undefined;
-  mode: "all" | "today" | "unread";
+  mode: ReaderMode;
   subscription?: SubscriptionDto | undefined;
   subscriptionCount: number;
   subscriptionsLoaded: boolean;
@@ -360,7 +383,8 @@ export function ReaderRoute({
 }) {
   const showToast = useToast();
   const isDesktop = useIsDesktop();
-  const isOnline = useOnlineStatus();
+  const location = useLocation();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const [debugOpen, setDebugOpen] = useState(false);
@@ -372,6 +396,7 @@ export function ReaderRoute({
   const selectedEntryRef = useRef<ReadStateTarget | null>(null);
   const selectedId = searchParams.get("entry");
   const isMobileDetailOpen = !isDesktop && !!selectedId;
+  const diagnosticsId = useId();
 
   useEffect(() => {
     if (!isMobileDetailOpen)
@@ -411,14 +436,7 @@ export function ReaderRoute({
     // should reuse the cached list rather than refetch it immediately.
     staleTime: READER_STALE_TIME_MS,
   });
-  const entries = useMemo(
-    () => entriesQuery.data?.pages.flatMap(page => page.entries) ?? [],
-    [entriesQuery.data],
-  );
-  const selectedListItem = useMemo(
-    () => entries.find(entry => entry.id === selectedId) ?? null,
-    [entries, selectedId],
-  );
+  const { fetchNextPage, hasNextPage, isFetchingNextPage } = entriesQuery;
   const selectedEntryQuery = useQuery({
     enabled: !!selectedId,
     queryFn: () => api.getEntry(selectedId!),
@@ -427,6 +445,34 @@ export function ReaderRoute({
     retry: false,
     staleTime: ARTICLE_STALE_TIME_MS,
   });
+  const listedEntries = useMemo(
+    () => entriesQuery.data?.pages.flatMap(page => page.entries) ?? [],
+    [entriesQuery.data],
+  );
+  const openArticle = selectedEntryQuery.data;
+  const isOpenArticleReachable = !!openArticle && isPositionLoaded(listedEntries, openArticle, hasNextPage);
+  // Keep the open article in the list after a refresh leaves it out, so the
+  // reader's place, and with it previous and next, isn't lost.
+  const entries = useMemo(() => {
+    const isInRange = !todayRange
+      || (!!openArticle?.publishedAt && openArticle.publishedAt >= todayRange.publishedAfter && openArticle.publishedAt < todayRange.publishedBefore);
+    const belongsHere = openArticle && entriesQuery.isSuccess && isInRange && (!feedId || openArticle.feed.id === feedId);
+
+    return belongsHere && isOpenArticleReachable
+      ? withEntry(listedEntries, toListItem(openArticle))
+      : listedEntries;
+  }, [
+    entriesQuery.isSuccess,
+    feedId,
+    isOpenArticleReachable,
+    listedEntries,
+    openArticle,
+    todayRange,
+  ]);
+  const selectedListItem = useMemo(
+    () => entries.find(entry => entry.id === selectedId) ?? null,
+    [entries, selectedId],
+  );
   // Bulk actions refetch the list but not cached articles, so the list item
   // is the source of truth for read state whenever it is loaded.
   const selectedListIsRead = selectedListItem?.isRead;
@@ -563,7 +609,10 @@ export function ReaderRoute({
       ? api.markUnread(entry.id)
       : api.markRead(entry.id),
     mutationKey: READ_STATE_MUTATION_KEY,
-    onError: markReadStateWriteFailed,
+    onError: (error, entry) => {
+      markReadStateWriteFailed();
+      showToast(`Couldn't mark that as ${entry.isRead ? "unread" : "read"}. ${getErrorMessage(error)}`, "error");
+    },
     onMutate: async (entry) => {
       await cancelReadStateRefetches();
       setCachedEntryRead(entry, !entry.isRead);
@@ -574,7 +623,10 @@ export function ReaderRoute({
   const markReadMutation = useMutation({
     mutationFn: (entry: ReadStateTarget) => api.markRead(entry.id),
     mutationKey: READ_STATE_MUTATION_KEY,
-    onError: markReadStateWriteFailed,
+    onError: (error) => {
+      markReadStateWriteFailed();
+      showToast(`Couldn't save what you've read. ${getErrorMessage(error)}`, "error");
+    },
     onMutate: async (entry: ReadStateTarget) => {
       await cancelReadStateRefetches();
       setCachedEntryRead(entry, true);
@@ -583,18 +635,44 @@ export function ReaderRoute({
     scope: READ_STATE_MUTATION_SCOPE,
   });
   const markRead = markReadMutation.mutate;
+  const undoMarkAllReadMutation = useMutation({
+    mutationFn: api.undoMarkAllRead,
+    mutationKey: READ_STATE_MUTATION_KEY,
+    onError: (error) => {
+      showToast(`Couldn't undo that. ${getErrorMessage(error)}`, "error");
+    },
+    // An earlier write may have failed while this one was still queued.
+    onSettled: reconcileReadState,
+    onSuccess: invalidateReaderData,
+    scope: READ_STATE_MUTATION_SCOPE,
+  });
+  const undoMarkAllRead = undoMarkAllReadMutation.mutate;
   const markAllReadMutation = useMutation({
-    mutationFn: () => api.markAllRead(feedId
-      ? { feedId }
-      : {}),
+    mutationFn: () => api.markAllRead({
+      ...(feedId
+        ? { feedId }
+        : {}),
+      ...todayRange,
+    }),
     mutationKey: READ_STATE_MUTATION_KEY,
     onError: (error) => {
       markReadStateWriteFailed();
-      showToast(`Couldn't mark everything as read. ${getErrorMessage(error, "Try again.")}`, "error");
+      showToast(`Couldn't mark everything as read. ${getErrorMessage(error)}`, "error");
     },
     onSettled: reconcileReadState,
-    onSuccess: async () => {
-      showToast(feedId ? "All caught up on this feed." : "All caught up.");
+    onSuccess: async ({ count, markedAt }) => {
+      showToast(
+        `Marked ${count} ${count === 1
+          ? "post"
+          : "posts"} as read.`,
+        "default",
+        count > 0
+          ? {
+              label: "Undo",
+              onClick: () => undoMarkAllRead(markedAt),
+            }
+          : undefined,
+      );
       await invalidateReaderData();
     },
     scope: READ_STATE_MUTATION_SCOPE,
@@ -604,7 +682,7 @@ export function ReaderRoute({
   const refreshMutation = useMutation({
     mutationFn: (id: string) => api.refreshSubscription(id),
     onError: (error) => {
-      showToast(`Couldn't refresh this feed. ${getErrorMessage(error, "Try again.")}`, "error");
+      showToast(`Couldn't refresh this feed. ${getErrorMessage(error)}`, "error");
     },
     onSuccess: async () => {
       showToast("Checking for new posts. They'll appear here shortly.");
@@ -623,15 +701,21 @@ export function ReaderRoute({
     });
   }, [markRead]);
 
+  // Only an article that has arrived counts as read, not one that was still
+  // loading or never could.
+  const hasLoadedArticle = !!selectedEntry;
+
   useEffect(() => {
-    selectedEntryRef.current = selectedReadState;
-  }, [selectedReadState]);
+    selectedEntryRef.current = hasLoadedArticle
+      ? selectedReadState
+      : null;
+  }, [hasLoadedArticle, selectedReadState]);
 
   useEffect(() => {
     if (mode === "unread")
       return;
 
-    if (!selectedId)
+    if (!selectedId || !hasLoadedArticle)
       return;
 
     if (selectedId === lastAutoMarkedRef.current)
@@ -647,6 +731,7 @@ export function ReaderRoute({
     lastAutoMarkedRef.current = selectedId;
     markEntryRead(entry);
   }, [
+    hasLoadedArticle,
     markEntryRead,
     mode,
     selectedReadState,
@@ -677,28 +762,65 @@ export function ReaderRoute({
     };
   }, [markEntryRead, mode, selectedId]);
 
-  const updateSelectedId = useCallback((entryId: string | null) => {
-    setSearchParams((current) => {
-      const next = new URLSearchParams(current);
+  // Unread marks an article as the reader moves on from it. Putting the app
+  // away is moving on too, and may be the last chance to save it.
+  useEffect(() => {
+    if (mode !== "unread" || !selectedId)
+      return;
 
-      if (entryId)
-        next.set("entry", entryId);
-      else
-        next.delete("entry");
+    const handleVisibilityChange = () => {
+      const entry = selectedEntryRef.current;
 
-      return next;
-    });
-  }, [setSearchParams]);
+      if (document.visibilityState === "hidden" && entry && !entry.isRead && !suppressAutoReadRef.current.has(entry.id))
+        markEntryRead(entry);
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => document.removeEventListener("visibilitychange", handleVisibilityChange);
+  }, [markEntryRead, mode, selectedId]);
+
+  // Opening an article adds one step to the browser's history, however many
+  // are read after it, so Back leads to the list rather than through each one.
+  const isClosingRef = useRef(false);
+  const openedFromList = (location.state as ReaderLocationState | null)?.openedFromList ?? false;
+
+  useEffect(() => {
+    isClosingRef.current = false;
+  }, [selectedId]);
 
   const handleSelect = useCallback((entryId: string) => {
     suppressAutoReadRef.current.delete(entryId);
     lastAutoMarkedRef.current = null;
-    updateSelectedId(entryId);
-  }, [updateSelectedId]);
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      next.set("entry", entryId);
+      return next;
+    }, {
+      replace: !!selectedId,
+      state: {
+        openedFromList: selectedId
+          ? openedFromList
+          : true,
+      } satisfies ReaderLocationState,
+    });
+  }, [openedFromList, selectedId, setSearchParams]);
 
   const handleCloseDetail = useCallback(() => {
-    updateSelectedId(null);
-  }, [updateSelectedId]);
+    if (isClosingRef.current)
+      return;
+
+    if (openedFromList) {
+      isClosingRef.current = true;
+      navigate(-1);
+      return;
+    }
+
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      next.delete("entry");
+      return next;
+    }, { replace: true });
+  }, [navigate, openedFromList, setSearchParams]);
 
   const handleToggleRead = useCallback((entry: EntryDto) => {
     if (entry.isRead)
@@ -709,10 +831,13 @@ export function ReaderRoute({
     toggleRead(entry);
   }, [toggleRead]);
 
-  // The API marks every unread entry in scope and cannot be undone, so the
-  // first press only arms the action and a second press within a few seconds
-  // confirms it. Today is excluded because the endpoint has no date scope.
-  const canMarkAllRead = mode !== "today" && unreadCount > 0 && !markAllReadMutation.isPending;
+  // A slip here touches every unread post in view, so the first press only
+  // arms the action and a second within a few seconds confirms it.
+  const loadedUnreadCount = useMemo(() => entries.filter(entry => !entry.isRead).length, [entries]);
+  const markAllCount = mode === "today"
+    ? loadedUnreadCount
+    : unreadCount;
+  const canMarkAllRead = (markAllCount > 0 || (mode === "today" && hasNextPage)) && !markAllReadMutation.isPending;
   const handleMarkAllRead = useCallback(() => {
     if (!canMarkAllRead)
       return;
@@ -726,24 +851,24 @@ export function ReaderRoute({
 
     if (mode === "unread" && selectedId) {
       suppressAutoReadRef.current.add(selectedId);
-      updateSelectedId(null);
+      handleCloseDetail();
     }
 
     markAllRead();
   }, [
     canMarkAllRead,
+    handleCloseDetail,
     isMarkAllArmed,
     markAllRead,
     mode,
     selectedId,
-    updateSelectedId,
   ]);
 
   useEffect(() => {
     if (!isMarkAllArmed)
       return;
 
-    const timeout = window.setTimeout(setIsMarkAllArmed, 4000, false);
+    const timeout = window.setTimeout(setIsMarkAllArmed, MARK_ALL_CONFIRM_MS, false);
     return () => window.clearTimeout(timeout);
   }, [isMarkAllArmed]);
 
@@ -753,6 +878,7 @@ export function ReaderRoute({
       : -1,
     [entries, selectedId],
   );
+  const loadedPageCount = entriesQuery.data?.pages.length ?? 0;
   const previousEntry = selectedIndex > 0
     ? entries[selectedIndex - 1] ?? null
     : null;
@@ -761,16 +887,26 @@ export function ReaderRoute({
         ? entries[selectedIndex + 1] ?? null
         : null)
     : entries[0] ?? null;
-  const { fetchNextPage, hasNextPage, isFetchingNextPage } = entriesQuery;
 
   useEffect(() => {
-    if (selectedIndex >= 0 && selectedIndex >= entries.length - 3 && hasNextPage && !isFetchingNextPage)
+    if (!hasNextPage || isFetchingNextPage || entriesQuery.isFetchNextPageError)
+      return;
+
+    const isNearEnd = selectedIndex >= 0 && selectedIndex >= entries.length - 3;
+    // An article opened by link may sit further down than the first page.
+    const isBeyondLoaded = !!openArticle && !isOpenArticleReachable && loadedPageCount < MAX_CATCH_UP_PAGES;
+
+    if (isNearEnd || isBeyondLoaded)
       void fetchNextPage();
   }, [
     entries.length,
+    entriesQuery.isFetchNextPageError,
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
+    isOpenArticleReachable,
+    loadedPageCount,
+    openArticle,
     selectedIndex,
   ]);
 
@@ -841,9 +977,12 @@ export function ReaderRoute({
           handleMarkAllRead();
           break;
         case "Escape":
-          if (!selectedId)
+          if (isMarkAllArmed)
+            setIsMarkAllArmed(false);
+          else if (selectedId)
+            handleCloseDetail();
+          else
             return;
-          handleCloseDetail();
           break;
         default:
           return;
@@ -860,70 +999,109 @@ export function ReaderRoute({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  const entriesError = entriesQuery.error && !entries.length
-    ? getQueryErrorMessage(entriesQuery.error, isOnline)
-    : null;
-  const detailError = selectedId && selectedEntryQuery.error
-    ? getQueryErrorMessage(selectedEntryQuery.error, isOnline)
-    : null;
+  const openUnreadCount = selectedReadState && !selectedReadState.isRead
+    ? 1
+    : 0;
+  const isCaughtUp = mode === "unread" && subscriptionsLoaded && entries.length > 0 && !hasNextPage && unreadCount <= openUnreadCount;
+  const articleEnd: ArticleEnd = nextEntry
+    ? "next"
+    : isCaughtUp
+      ? "caught-up"
+      : selectedIndex >= 0
+        ? "last"
+        : "unknown";
+  const markAllLabel = markAllReadMutation.isPending
+    ? "Marking..."
+    : isMarkAllArmed
+      ? mode === "today" && hasNextPage
+        ? "Mark all of today as read?"
+        : `Mark ${markAllCount} as read?`
+      : "Mark all as read";
 
   return (
     <ReaderView
-      canMarkAllRead={canMarkAllRead}
-      detailError={detailError}
-      debugPanel={debugOpen
+      article={{
+        end: articleEnd,
+        entry: selectedEntry,
+        error: selectedEntry
+          ? null
+          : selectedEntryQuery.error,
+        id: selectedId,
+        next: nextEntry,
+        preview: selectedListItem,
+        previous: previousEntry,
+        transition: articleTransition,
+      }}
+      diagnostics={debugOpen
         ? (
             <DebugPanel
               debug={debugQuery.data}
-              error={debugQuery.error instanceof Error
-                ? debugQuery.error.message
-                : null}
+              error={debugQuery.error}
+              id={diagnosticsId}
               isLoading={debugQuery.isLoading}
+              onRetry={() => void debugQuery.refetch()}
             />
           )
-        : undefined}
+        : null}
       emptyState={getReaderEmptyState({
         feedName,
         hasNoSubscriptions: subscriptionsLoaded && subscriptionCount === 0,
         mode,
       })}
       entries={entries}
-      entriesError={entriesError}
+      entriesError={entries.length
+        ? null
+        : entriesQuery.error}
       feedHealth={feedHealth}
       feedLabelsByFeedId={feedLabelsByFeedId}
       feedName={feedName}
       hasMoreEntries={hasNextPage}
+      isCaughtUp={isCaughtUp}
       isDesktop={isDesktop}
-      isDetailLoading={!!selectedId && !selectedEntry && selectedEntryQuery.isLoading}
       isEntriesLoading={entriesQuery.isLoading}
       isLoadingMoreEntries={isFetchingNextPage}
       isMarkAllArmed={isMarkAllArmed}
-      isMarkingAllRead={markAllReadMutation.isPending}
+      markAll={{
+        isDisabled: !canMarkAllRead,
+        label: markAllLabel,
+        onPress: handleMarkAllRead,
+      }}
       mode={mode}
-      nextEntry={nextEntry}
-      onCloseDetail={handleCloseDetail}
+      onCloseArticle={handleCloseDetail}
       onLoadMoreEntries={handleLoadMoreEntries}
-      onMarkAllRead={mode === "today"
-        ? undefined
-        : handleMarkAllRead}
       onNext={handleNext}
       onPrefetch={prefetchEntry}
       onPrevious={handlePrevious}
-      onRefresh={subscription
-        ? () => refreshMutation.mutate(subscription.id)
-        : undefined}
+      onRetryArticle={() => void selectedEntryQuery.refetch()}
+      onRetryEntries={() => void entriesQuery.refetch()}
       onSelect={handleListSelect}
-      onToggleDebug={subscription
-        ? () => setDebugOpen(value => !value)
-        : undefined}
       onToggleRead={handleToggleRead}
-      articleTransition={articleTransition}
-      previousEntry={previousEntry}
-      refreshLabel={refreshMutation.isPending ? "Checking..." : "Refresh now"}
-      selectedEntry={selectedEntry}
-      selectedId={selectedId}
-      showDebug={debugOpen}
-      unreadCount={unreadCount}
+      subscriptionActions={subscription
+        ? (
+            <>
+              <Button disabled={refreshMutation.isPending} onClick={() => refreshMutation.mutate(subscription.id)} size="sm" variant="outline">
+                <RefreshCw />
+                {refreshMutation.isPending ? "Checking..." : "Refresh"}
+              </Button>
+              <Button asChild size="sm" variant="outline">
+                <Link to={`/feeds?edit=${subscription.id}`}>
+                  <Pencil />
+                  Edit
+                </Link>
+              </Button>
+              <Button
+                aria-controls={diagnosticsId}
+                aria-expanded={debugOpen}
+                onClick={() => setDebugOpen(value => !value)}
+                size="sm"
+                variant={debugOpen ? "secondary" : "ghost"}
+              >
+                <Terminal />
+                Diagnostics
+              </Button>
+            </>
+          )
+        : null}
     />
   );
 }

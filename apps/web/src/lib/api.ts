@@ -1,5 +1,7 @@
 import type {
   AuthSession,
+  BulkMarkReadInput,
+  BulkMarkReadResult,
   EntryDto,
   EntryListDto,
   FeedDebugDto,
@@ -185,13 +187,15 @@ export const api = {
     request<void>("/api/auth/logout", {
       method: "POST",
     }),
-  markAllRead: (params: { feedId?: string } = {}) =>
-    request<void>("/api/entries/read", {
+  markAllRead: (params: BulkMarkReadInput) =>
+    request<BulkMarkReadResult>("/api/entries/read", {
       body: JSON.stringify(params),
       method: "POST",
     }),
   markRead: (id: string) =>
     request<void>(`/api/entries/${id}/read`, {
+      // Sent as the app is put away too, when an ordinary request could be dropped.
+      keepalive: true,
       method: "POST",
     }),
   markUnread: (id: string) =>
@@ -210,6 +214,11 @@ export const api = {
   }) =>
     request<AuthSession>("/api/setup/bootstrap", {
       body: JSON.stringify(payload),
+      method: "POST",
+    }),
+  undoMarkAllRead: (markedAt: string) =>
+    request<void>("/api/entries/read/undo", {
+      body: JSON.stringify({ markedAt }),
       method: "POST",
     }),
   updateSettings: (payload: { defaultPollMinutes?: number; readingPreferences?: ReadingPreferences }) =>

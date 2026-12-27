@@ -1,7 +1,8 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { readCachedJson, writeCachedJson } from "./storage";
 
-const DESKTOP_MEDIA_QUERY = "(min-width: 1024px)";
+// Keep in step with `--breakpoint-lg` in global.css.
+const DESKTOP_MEDIA_QUERY = "(min-width: 70rem)";
 
 export function useOnlineStatus() {
   const [isOnline, setIsOnline] = useState(() => typeof navigator === "undefined"

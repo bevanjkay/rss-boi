@@ -55,10 +55,6 @@ function oklabToRgb({ L, a, b }: Oklab): Rgb {
   };
 }
 
-export function lightness(hex: string) {
-  return rgbToOklab(hexToRgb(hex)).L;
-}
-
 /** Shift perceptual lightness by `delta`, keeping hue and chroma. */
 export function shiftLightness(hex: string, delta: number) {
   const lab = rgbToOklab(hexToRgb(hex));

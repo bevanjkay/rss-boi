@@ -1,12 +1,19 @@
-export function getErrorMessage(error: unknown, fallback: string) {
-  return error instanceof Error
-    ? error.message
-    : fallback;
-}
+import { ApiError } from "@/lib/api";
 
-export function getQueryErrorMessage(error: unknown, isOnline: boolean) {
-  if (error instanceof Error)
-    return error.message;
+/** What went wrong and what to do about it, without status codes or browser wording. */
+export function getErrorMessage(error: unknown) {
+  if (!navigator.onLine)
+    return "You're offline. Reconnect and try again.";
 
-  return isOnline ? "Something went wrong." : "You appear to be offline.";
+  if (error instanceof ApiError) {
+    return error.status >= 500
+      ? "The server had a problem. Try again in a moment."
+      : error.message;
+  }
+
+  // `fetch` rejects with a TypeError when nothing answers.
+  if (error instanceof TypeError)
+    return "The server can't be reached. Try again in a moment.";
+
+  return "Something went wrong. Try again.";
 }

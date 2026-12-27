@@ -3,7 +3,7 @@ import type { ThemeDefinition } from "../src/lib/themes";
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { contrastRatio, hexToRgb, rgbToHex } from "../src/lib/color";
-import { getThemeTokens, PRESET_THEMES, resolveActiveTheme } from "../src/lib/themes";
+import { getThemeTokens, PRESET_THEMES, resolveActiveTheme, withoutTheme, withThemeRestored } from "../src/lib/themes";
 
 const ACCENTS = [
   null,
@@ -83,19 +83,33 @@ for (const theme of THEMES) {
     it(`${label}: button text is readable`, () => {
       const color = getColors(theme, accent);
       const ratio = contrastRatio(color("primary-foreground"), color("primary"));
-      assert.ok(ratio >= 4.45, `${ratio.toFixed(2)}:1`);
+      assert.ok(ratio >= 4.5, `${ratio.toFixed(2)}:1`);
     });
 
-    it(`${label}: accent text is readable on pages, cards and its own tint`, () => {
+    it(`${label}: accent text is readable wherever it is used`, () => {
       const color = getColors(theme, accent);
+      const pairs: [text: string, surface: string][] = [
+        [
+          "primary-text",
+          color("background"),
+        ],
+        [
+          "primary-text",
+          color("card"),
+        ],
+        [
+          "primary-text",
+          color("secondary"),
+        ],
+        [
+          "primary-tint-text",
+          tint(color("primary"), color("background")),
+        ],
+      ];
 
-      for (const background of [
-        color("background"),
-        color("card"),
-        tint(color("primary"), color("background")),
-      ]) {
-        const ratio = contrastRatio(color("primary-text"), background);
-        assert.ok(ratio >= 4.45, `${ratio.toFixed(2)}:1 on ${background}`);
+      for (const [text, surface] of pairs) {
+        const ratio = contrastRatio(color(text), surface);
+        assert.ok(ratio >= 4.5, `${text}: ${ratio.toFixed(2)}:1 on ${surface}`);
       }
     });
   }
@@ -104,10 +118,145 @@ for (const theme of THEMES) {
     const color = getColors(theme, null);
 
     for (const status of ["destructive", "success", "warning"]) {
-      for (const surface of ["background", "card"]) {
-        const ratio = contrastRatio(color(status), tint(color(status), color(surface)));
-        assert.ok(ratio >= 4.45, `${status} on ${surface}: ${ratio.toFixed(2)}:1`);
-      }
+      const ratio = contrastRatio(color(status), color(`${status}-tint`));
+      assert.ok(ratio >= 4.5, `${status}: ${ratio.toFixed(2)}:1`);
+      assert.notEqual(color(`${status}-tint`), color("card"), `${status} badges have lost their tint`);
     }
   });
 }
+
+// Backgrounds from black to white through every hue, including the mid tones
+// where neither black nor white text has much room.
+const CHANNELS = [
+  0,
+  51,
+  102,
+  153,
+  204,
+  255,
+];
+const BACKGROUNDS = CHANNELS.flatMap(r => CHANNELS.flatMap(g => CHANNELS.map(b => rgbToHex({ r, g, b }))));
+
+it("keeps text readable on any background someone picks", () => {
+  const failures: string[] = [];
+
+  for (const background of BACKGROUNDS) {
+    for (const accent of [
+      "#ffffff",
+      "#000000",
+      "#3b82f6",
+      "#ffcc00",
+    ]) {
+      const color = getColors({
+        id: "any",
+        name: "Any",
+        background,
+        text: accent,
+        accent,
+      }, null);
+      const pairs: [text: string, surface: string][] = [
+        ...["foreground", "muted-foreground", "primary-text"].flatMap(text => ["background", "card", "secondary"].map((surface): [string, string] => [
+          text,
+          color(surface),
+        ])),
+        [
+          "reading-foreground",
+          color("card"),
+        ],
+        [
+          "sidebar-foreground",
+          color("sidebar"),
+        ],
+        [
+          "sidebar-foreground",
+          color("sidebar-accent"),
+        ],
+        [
+          "sidebar-accent-foreground",
+          color("sidebar-accent"),
+        ],
+        [
+          "primary-foreground",
+          color("primary"),
+        ],
+        [
+          "primary-tint-text",
+          tint(color("primary"), color("background")),
+        ],
+        ...["destructive", "success", "warning"].flatMap(text => ["background", "card", `${text}-tint`].map((surface): [string, string] => [
+          text,
+          color(surface),
+        ])),
+      ];
+
+      for (const [text, surface] of pairs) {
+        const ratio = contrastRatio(color(text), surface);
+
+        if (ratio < 4.5)
+          failures.push(`${background} with ${accent}: ${text} ${ratio.toFixed(2)}:1`);
+      }
+    }
+  }
+
+  const names = [
+    ...new Set(failures.map(failure => failure.split(": ")[1]!.split(" ")[0])),
+  ];
+  assert.equal(failures.length, 0, `${failures.length} pairs fail (${names.join(", ")}), such as ${failures.slice(0, 3).join("; ")}`);
+});
+
+const ocean = {
+  id: "custom-ocean",
+  name: "Ocean",
+  background: "#001122",
+  text: "#ffffff",
+  accent: "#33aaff",
+};
+const sand = {
+  id: "custom-sand",
+  name: "Sand",
+  background: "#d9c7a0",
+  text: "#2a2010",
+  accent: "#a4470e",
+};
+const preferences = {
+  customThemes: [ocean, sand],
+  darkTheme: ocean.id,
+  lightTheme: sand.id,
+  theme: "paper",
+} as ReadingPreferences;
+
+it("deletes a theme and falls back to the defaults where it was in use", () => {
+  assert.deepEqual(withoutTheme(preferences, ocean.id, "dark"), {
+    customThemes: [sand],
+    darkTheme: "midnight",
+    lightTheme: sand.id,
+    theme: "paper",
+  });
+});
+
+it("puts a deleted theme back where it was", () => {
+  const deleted = {
+    ...preferences,
+    ...withoutTheme(preferences, ocean.id, "dark"),
+  };
+  assert.deepEqual({
+    ...deleted,
+    ...withThemeRestored(deleted, preferences, ocean),
+  }, preferences);
+});
+
+it("keeps what changed between deleting a theme and undoing it", () => {
+  const edited = { ...sand, name: "Dune" };
+  const later = {
+    ...preferences,
+    ...withoutTheme(preferences, ocean.id, "dark"),
+    customThemes: [edited],
+    darkTheme: "ink",
+  };
+  assert.deepEqual(withThemeRestored(later, preferences, ocean), {
+    customThemes: [ocean, edited],
+    darkTheme: "ink",
+    lightTheme: sand.id,
+    theme: "paper",
+  });
+});

@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader } from "@/components/ui/card";
@@ -14,20 +14,20 @@ function AuthCard({
   description,
   title,
 }: {
-  action: string;
+  action: React.ReactNode;
   children: React.ReactNode;
   description: string;
   title: string;
 }) {
   return (
-    <div className="flex min-h-screen items-center justify-center p-6">
+    <main className="flex min-h-screen items-center justify-center p-6">
       <Card className="w-full max-w-md">
         <CardHeader>
           <div className="mb-4 flex items-center gap-3 text-sm font-medium text-foreground">
             <BoiTile className="boi-settle" size={48} />
             RSS Boi
           </div>
-          <h1 className="text-2xl font-semibold leading-none tracking-tight">{title}</h1>
+          <h1 className="text-2xl font-semibold leading-tight tracking-tight text-balance wrap-anywhere">{title}</h1>
           <CardDescription>{description}</CardDescription>
         </CardHeader>
         <CardContent>{children}</CardContent>
@@ -35,11 +35,11 @@ function AuthCard({
           <p className="text-xs text-muted-foreground">{action}</p>
         </CardFooter>
       </Card>
-    </div>
+    </main>
   );
 }
 
-export function LoginPage() {
+export function LoginPage({ serverName }: { serverName: string | null }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
@@ -61,9 +61,11 @@ export function LoginPage() {
 
   return (
     <AuthCard
-      action="Don't have an account? Ask the person who runs this RSS Boi server to create one for you."
+      action="No account yet, or forgotten your password? Ask whoever runs this server. They can set either up for you."
       description="Sign in to pick up your feeds where you left off."
-      title="Sign in"
+      title={serverName && serverName !== "RSS Boi"
+        ? `Sign in to ${serverName}`
+        : "Sign in"}
     >
       <form
         className="grid gap-4"
@@ -111,7 +113,9 @@ export function SetupPage() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [instanceName, setInstanceName] = useState("RSS Boi");
   const [defaultPollMinutes, setDefaultPollMinutes] = useState("30");
-  const passwordsMatch = !confirmPassword || password === confirmPassword;
+  const [hasCheckedPasswords, setHasCheckedPasswords] = useState(false);
+  const confirmPasswordRef = useRef<HTMLInputElement | null>(null);
+  const showMismatch = hasCheckedPasswords && !!confirmPassword && password !== confirmPassword;
   const setupMutation = useMutation({
     mutationFn: () => api.setup({
       defaultPollMinutes: Number(defaultPollMinutes),
@@ -132,7 +136,7 @@ export function SetupPage() {
 
   return (
     <AuthCard
-      action="Setup only runs once. After this, new accounts are added by the server admin."
+      action="Setup only runs once. You can add accounts for other people later: Settings shows how."
       description="Create the admin account for this server. You'll add your first feed next."
       title="Welcome to RSS Boi"
     >
@@ -141,8 +145,11 @@ export function SetupPage() {
         onSubmit={(event) => {
           event.preventDefault();
 
-          if (password !== confirmPassword)
+          if (password !== confirmPassword) {
+            setHasCheckedPasswords(true);
+            confirmPasswordRef.current?.focus();
             return;
+          }
 
           setupMutation.mutate();
         }}
@@ -150,11 +157,14 @@ export function SetupPage() {
         <div className="grid gap-2">
           <Label htmlFor="setup-name">Server name</Label>
           <Input
+            aria-describedby="setup-name-hint"
             id="setup-name"
+            maxLength={80}
             onChange={event => setInstanceName(event.target.value)}
             required
             value={instanceName}
           />
+          <p className="text-xs text-muted-foreground" id="setup-name-hint">Shown on the sign-in page, so people know they're in the right place.</p>
         </div>
         <div className="grid gap-2">
           <Label htmlFor="setup-email">Your email</Label>
@@ -184,18 +194,20 @@ export function SetupPage() {
         <div className="grid gap-2">
           <Label htmlFor="setup-password-confirm">Confirm password</Label>
           <Input
-            aria-describedby={passwordsMatch ? undefined : "setup-password-mismatch"}
-            aria-invalid={!passwordsMatch}
+            aria-describedby={showMismatch ? "setup-password-mismatch" : undefined}
+            aria-invalid={showMismatch}
             autoComplete="new-password"
             id="setup-password-confirm"
+            onBlur={() => setHasCheckedPasswords(true)}
             onChange={event => setConfirmPassword(event.target.value)}
+            ref={confirmPasswordRef}
             required
             type="password"
             value={confirmPassword}
           />
-          {passwordsMatch
-            ? null
-            : <p className="text-xs text-destructive" id="setup-password-mismatch">The passwords don't match.</p>}
+          {showMismatch
+            ? <p className="text-xs text-destructive" id="setup-password-mismatch" role="alert">The passwords don't match.</p>
+            : null}
         </div>
         <div className="grid gap-2">
           <Label htmlFor="setup-poll">Check feeds every (minutes)</Label>
@@ -212,7 +224,7 @@ export function SetupPage() {
           <p className="text-xs text-muted-foreground" id="setup-poll-hint">At least 5. You can change this later in Settings.</p>
         </div>
         <FormError error={setupMutation.error} />
-        <Button disabled={setupMutation.isPending || !passwordsMatch} type="submit">
+        <Button disabled={setupMutation.isPending} type="submit">
           {setupMutation.isPending ? "Creating..." : "Create account"}
         </Button>
       </form>

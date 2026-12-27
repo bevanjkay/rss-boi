@@ -1,4 +1,5 @@
 import type { ReadingPreferences, SubscriptionDto } from "@rss-boi/shared";
+import { describeFeedError } from "./feed-errors";
 import { formatRelativeTime } from "./format";
 
 export function isFeedFailing(subscription: SubscriptionDto) {
@@ -7,10 +8,12 @@ export function isFeedFailing(subscription: SubscriptionDto) {
 
 export function getFeedHealth(subscription: SubscriptionDto) {
   if (isFeedFailing(subscription)) {
+    const problem = describeFeedError(subscription.feed.lastError!);
+
     return {
       detail: subscription.feed.lastSuccessAt
-        ? `${subscription.feed.lastError} Last updated ${formatRelativeTime(subscription.feed.lastSuccessAt)}.`
-        : subscription.feed.lastError,
+        ? `${problem} Last updated ${formatRelativeTime(subscription.feed.lastSuccessAt)}.`
+        : problem,
       label: "Failing",
       variant: "destructive" as const,
     };

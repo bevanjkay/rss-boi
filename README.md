@@ -158,6 +158,12 @@ Run TypeScript checks:
 pnpm typecheck
 ```
 
+Run tests:
+
+```bash
+pnpm test
+```
+
 Build all packages:
 
 ```bash
@@ -174,4 +180,4 @@ pnpm build
 1. Start the dev stack with Docker Compose.
 2. Apply Prisma migrations when the schema changes.
 3. Re-run `pnpm db:generate` after Prisma schema updates.
-4. Use `pnpm lint` and `pnpm typecheck` before pushing changes.
+4. Use `pnpm lint`, `pnpm typecheck` and `pnpm test` before pushing changes.

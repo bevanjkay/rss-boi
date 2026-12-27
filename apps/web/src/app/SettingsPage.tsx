@@ -1,5 +1,6 @@
+import type { BadgeSetup } from "./badge-setup";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { LogOut, WifiOff } from "lucide-react";
+import { LogOut } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -9,17 +10,27 @@ import { Label } from "@/components/ui/label";
 import { api } from "@/lib/api";
 import { useAppearance } from "./appearance-context";
 import { OptionGroup } from "./appearance-controls";
-import { FormError, PageHeader, StatusNotice } from "./common";
-import { getQueryErrorMessage } from "./errors";
-import { useOnlineStatus } from "./hooks";
+import { BadgeSetupNotice } from "./BadgeSetup";
+import { FormError, LoadError, PageHeader } from "./common";
 import { KeyboardShortcutsToggle } from "./KeyboardShortcuts";
 import { ReadingSettingsCard, ThemeSettingsCard } from "./ReadingSettings";
+import { SaveStatus } from "./SaveStatus";
 import { useToast } from "./toast-context";
 
-export function SettingsPage({ onLogout }: { onLogout: () => void }) {
+const ADD_PERSON_COMMAND = `docker compose exec api pnpm --filter @rss-boi/api users:create \\
+  --email person@example.com --password 'a-temporary-password'`;
+
+export default function SettingsPage({
+  badgeSetup,
+  isAdmin,
+  onLogout,
+}: {
+  badgeSetup: BadgeSetup | null;
+  isAdmin: boolean;
+  onLogout: () => void;
+}) {
   const queryClient = useQueryClient();
   const { preferences: { feedSort }, update: updateAppearance } = useAppearance();
-  const isOnline = useOnlineStatus();
   const showToast = useToast();
   const settingsQuery = useQuery({
     queryFn: api.getSettings,
@@ -61,16 +72,10 @@ export function SettingsPage({ onLogout }: { onLogout: () => void }) {
       <PageHeader title="Settings" />
 
       {settingsQuery.error
-        ? (
-            <StatusNotice
-              body={getQueryErrorMessage(settingsQuery.error, isOnline)}
-              icon={WifiOff}
-              title="Unable to load settings"
-            />
-          )
+        ? <LoadError error={settingsQuery.error} onRetry={() => void settingsQuery.refetch()} title="Couldn't load your settings" />
         : null}
 
-      <div className="grid gap-6 sm:grid-cols-2">
+      <div className="grid gap-6 *:min-w-0 sm:grid-cols-2">
         <Card>
           <CardHeader>
             <h2 className="font-semibold leading-none tracking-tight">Feeds</h2>
@@ -86,14 +91,14 @@ export function SettingsPage({ onLogout }: { onLogout: () => void }) {
               ]}
               value={feedSort}
             />
-            <Button asChild className="w-fit" variant="outline">
-              <Link to="/feeds">Manage feeds</Link>
-            </Button>
+            <div className="flex flex-wrap items-center gap-3">
+              <Button asChild className="w-fit" variant="outline">
+                <Link to="/feeds">Manage feeds</Link>
+              </Button>
+              <SaveStatus only={["feedSort"]} />
+            </div>
           </CardContent>
         </Card>
-
-        <ReadingSettingsCard />
-        <ThemeSettingsCard />
 
         <Card>
           <CardHeader>
@@ -114,6 +119,7 @@ export function SettingsPage({ onLogout }: { onLogout: () => void }) {
                   disabled={!settingsQuery.data}
                   id="settings-poll"
                   inputMode="numeric"
+                  max={1440}
                   min={5}
                   onChange={event => setDefaultPollMinutes(event.target.value)}
                   required
@@ -129,7 +135,14 @@ export function SettingsPage({ onLogout }: { onLogout: () => void }) {
           </CardContent>
         </Card>
 
-        <Card>
+        <ReadingSettingsCard />
+        <ThemeSettingsCard />
+
+        {badgeSetup
+          ? <BadgeSetupNotice className="sm:col-span-2" setup={badgeSetup} />
+          : null}
+
+        <Card className="max-md:sm:col-span-2">
           <CardHeader>
             <h2 className="font-semibold leading-none tracking-tight">Password</h2>
             <CardDescription>Change the password you sign in with.</CardDescription>
@@ -175,7 +188,8 @@ export function SettingsPage({ onLogout }: { onLogout: () => void }) {
           </CardContent>
         </Card>
 
-        <Card>
+        {/* Phones have no keys to press, but a tablet may have a keyboard attached. */}
+        <Card className="max-md:hidden">
           <CardHeader>
             <h2 className="font-semibold leading-none tracking-tight">Keyboard</h2>
             <CardDescription>j and k move between articles, m marks read, o opens the original. Press ? for the full list.</CardDescription>
@@ -185,7 +199,26 @@ export function SettingsPage({ onLogout }: { onLogout: () => void }) {
           </CardContent>
         </Card>
 
-        <Card className="lg:hidden">
+        {isAdmin
+          ? (
+              <Card className="sm:col-span-2">
+                <CardHeader>
+                  <h2 className="font-semibold leading-none tracking-tight">People</h2>
+                  <CardDescription>Everyone who reads here has their own account, feeds and read posts. Accounts are created on the server.</CardDescription>
+                </CardHeader>
+                <CardContent className="grid gap-3 text-sm text-muted-foreground">
+                  <pre className="overflow-x-auto rounded-lg bg-secondary px-4 py-3 font-mono text-xs text-secondary-foreground" tabIndex={0}>{ADD_PERSON_COMMAND}</pre>
+                  <p>
+                    {"To reset a password, use "}
+                    <code className="font-mono text-xs text-foreground">users:reset-password</code>
+                    {" with the same options."}
+                  </p>
+                </CardContent>
+              </Card>
+            )
+          : null}
+
+        <Card className="sm:col-span-2 lg:hidden">
           <CardHeader>
             <h2 className="font-semibold leading-none tracking-tight">Account</h2>
             <CardDescription>Sign out of RSS Boi on this device.</CardDescription>

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { RefreshCw, Rss, WifiOff } from "lucide-react";
+import { Plus, Rss } from "lucide-react";
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
@@ -8,14 +8,11 @@ import { Card, CardContent } from "@/components/ui/card";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { useAppearance } from "./appearance-context";
-import { EmptyState, PageHeader, StatusNotice } from "./common";
-import { getQueryErrorMessage } from "./errors";
+import { EmptyState, LoadError, LoadingNotice, PageHeader } from "./common";
 import { getFeedHealth, getFeedLabel, isFeedFailing, sortSubscriptions } from "./feeds";
-import { useOnlineStatus } from "./hooks";
 import { READER_STALE_TIME_MS } from "./queries";
 
 export function SubscriptionsPage() {
-  const isOnline = useOnlineStatus();
   const subscriptionsQuery = useQuery({
     queryFn: api.getSubscriptions,
     queryKey: ["subscriptions"],
@@ -28,14 +25,33 @@ export function SubscriptionsPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title="Feeds" />
+      <PageHeader
+        actions={sortedSubscriptions.length
+          ? (
+              <>
+                <Button asChild size="sm" variant="outline">
+                  <Link to="/feeds#add">
+                    <Plus />
+                    Add a feed
+                  </Link>
+                </Button>
+                <Button asChild size="sm" variant="ghost">
+                  <Link to="/feeds">Manage feeds</Link>
+                </Button>
+              </>
+            )
+          : null}
+        title="Feeds"
+      />
 
       {subscriptionsQuery.error
         ? (
-            <StatusNotice
-              body={getQueryErrorMessage(subscriptionsQuery.error, isOnline)}
-              icon={WifiOff}
-              title={subscriptions.length ? "Couldn't refresh your feeds" : "Your feeds are unavailable right now"}
+            <LoadError
+              error={subscriptionsQuery.error}
+              onRetry={() => void subscriptionsQuery.refetch()}
+              title={subscriptions.length
+                ? "Couldn't refresh your feeds"
+                : "Couldn't load your feeds"}
             />
           )
         : null}
@@ -51,7 +67,7 @@ export function SubscriptionsPage() {
                     return (
                       <Link
                         key={subscription.id}
-                        className="flex items-center justify-between gap-3 border-b border-border px-4 py-3 text-sm transition-colors last:border-b-0 hover:bg-accent/50"
+                        className="flex items-center justify-between gap-3 border-b border-border px-4 py-3 text-sm outline-ring -outline-offset-2 transition-colors last:border-b-0 hover:bg-accent/50 focus-visible:outline-2"
                         to={`/feeds/${subscription.feed.id}`}
                       >
                         <div className="flex min-w-0 flex-col gap-0.5">
@@ -80,17 +96,14 @@ export function SubscriptionsPage() {
           )
         : subscriptionsQuery.isLoading
           ? (
-              <div className="flex items-center justify-center py-12 text-sm text-muted-foreground">
-                <RefreshCw className="mr-2 h-4 w-4 animate-spin motion-reduce:animate-none" />
-                Loading feeds...
-              </div>
+              <LoadingNotice>Loading feeds...</LoadingNotice>
             )
           : subscriptionsQuery.isSuccess
             ? (
                 <EmptyState
                   action={(
                     <Button asChild variant="outline">
-                      <Link to="/feeds">Add a feed</Link>
+                      <Link to="/feeds#add">Add a feed</Link>
                     </Button>
                   )}
                   body="Feeds you follow will be listed here."

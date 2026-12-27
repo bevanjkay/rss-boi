@@ -21,6 +21,10 @@ const KEYBOARD_SHORTCUTS: [keys: string[], description: string][] = [
     "Open the original post",
   ],
   [
+    ["Space"],
+    "Scroll down the article",
+  ],
+  [
     ["Shift", "A"],
     "Mark all as read (press twice)",
   ],

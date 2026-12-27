@@ -41,6 +41,7 @@ export const TYPEFACES = [
   },
 ] as const;
 
+// In CSS pixels at the browser's default text size; applied as rem, so a larger default carries through.
 export const SIZE_STEPS = [
   {
     id: "xs",
@@ -72,6 +73,18 @@ export const SIZE_STEPS = [
     mobile: 21,
     desktop: 23,
   },
+  {
+    id: "xxl",
+    label: "Very large",
+    mobile: 25,
+    desktop: 28,
+  },
+  {
+    id: "xxxl",
+    label: "Largest",
+    mobile: 30,
+    desktop: 34,
+  },
 ] as const;
 
 export const LINE_SPACING_STEPS = [
@@ -80,10 +93,11 @@ export const LINE_SPACING_STEPS = [
   { id: "airy", label: "Airy", value: 1.9 },
 ] as const;
 
+// Relative to the article's own text size, so a line holds as many words at every size.
 export const WIDTH_STEPS = [
-  { id: "narrow", label: "Narrow", value: "58ch" },
-  { id: "standard", label: "Standard", value: "68ch" },
-  { id: "wide", label: "Wide", value: "80ch" },
+  { id: "narrow", label: "Narrow", value: "29em" },
+  { id: "standard", label: "Standard", value: "34.5em" },
+  { id: "wide", label: "Wide", value: "41em" },
 ] as const;
 
 const PREFERENCES_KEY = "rss-boi:reading-preferences";
@@ -159,8 +173,8 @@ function getReadingVariables(preferences: ReadingPreferences): Record<string, st
     "reading-font": getReadingFontStack(preferences),
     "reading-leading": String(spacing.value),
     "reading-measure": width.value,
-    "reading-size": `${size.desktop}px`,
-    "reading-size-mobile": `${size.mobile}px`,
+    "reading-size": `${size.desktop / 16}rem`,
+    "reading-size-mobile": `${size.mobile / 16}rem`,
   };
 }
 
@@ -190,6 +204,11 @@ export function applyAppearance(preferences: ReadingPreferences, systemScheme: T
     : null);
 }
 
+/** The API serves font stylesheets with paths relative to itself, which may be another origin. */
+export function withApiFontUrls(css: string) {
+  return css.replaceAll("url(/api/fonts/files/", `url(${API_BASE_URL}/api/fonts/files/`);
+}
+
 function injectFontCss(css: string) {
   let style = document.getElementById(GOOGLE_FONT_STYLE_ID);
 
@@ -199,7 +218,7 @@ function injectFontCss(css: string) {
     document.head.append(style);
   }
 
-  style.textContent = css.replaceAll("url(/api/fonts/files/", `url(${API_BASE_URL}/api/fonts/files/`);
+  style.textContent = withApiFontUrls(css);
 }
 
 let loadedFamily: string | null = null;

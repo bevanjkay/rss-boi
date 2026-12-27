@@ -1,30 +1,35 @@
 import type { FeedDebugDto } from "@rss-boi/shared";
 import { Terminal } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { LoadError, LoadingNotice } from "./common";
 import { formatLastAttemptedFetch, formatLastSuccessfulFetch, formatNextFetch } from "./format";
 
 export function DebugPanel({
   debug,
   error,
+  id,
   isLoading,
+  onRetry,
 }: {
   debug: FeedDebugDto | undefined;
-  error: string | null;
+  error: unknown;
+  id: string;
   isLoading: boolean;
+  onRetry: () => void;
 }) {
   return (
-    <Card>
+    <Card id={id}>
       <CardHeader className="pb-3">
         <div className="flex items-center gap-2">
           <Terminal className="h-4 w-4 text-muted-foreground" />
-          <CardTitle className="text-sm">Debug</CardTitle>
+          <h2 className="text-sm font-semibold">Diagnostics</h2>
         </div>
       </CardHeader>
       <CardContent>
         {isLoading
-          ? <p className="text-sm text-muted-foreground">Loading feed debug information...</p>
+          ? <LoadingNotice className="justify-start py-0">Loading diagnostics...</LoadingNotice>
           : error
-            ? <p className="text-sm text-destructive">{error}</p>
+            ? <LoadError error={error} onRetry={onRetry} title="Couldn't load diagnostics" />
             : debug
               ? (
                   <div className="space-y-4">
@@ -62,7 +67,7 @@ export function DebugPanel({
                     </pre>
                   </div>
                 )
-              : <p className="text-sm text-muted-foreground">No debug data available.</p>}
+              : <p className="text-sm text-muted-foreground">There's nothing recorded for this feed yet.</p>}
       </CardContent>
     </Card>
   );
