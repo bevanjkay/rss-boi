@@ -3,7 +3,8 @@ import { z } from "zod";
 export const pollingIntervalSchema = z.number().int().min(5).max(1440);
 export const fetchTimeoutSecondsSchema = z.number().int().min(5).max(60);
 export const emailSchema = z.email().trim().toLowerCase();
-export const passwordSchema = z.string().min(8).max(128);
+export const passwordSchema = z.string().min(8, "Use at least 8 characters.").max(128, "Use 128 characters or fewer.");
+const feedUrlSchema = z.url("Enter a full web address, such as https://example.com.");
 export const nullableStringSchema = z.string().trim().min(1).nullable().optional();
 
 export const bootstrapInputSchema = z.object({
@@ -24,7 +25,7 @@ export const changePasswordInputSchema = z.object({
 });
 
 export const createSubscriptionInputSchema = z.object({
-  url: z.url(),
+  url: feedUrlSchema,
   displayName: nullableStringSchema,
   overridePollMinutes: pollingIntervalSchema.nullish(),
   overrideFetchTimeoutSeconds: fetchTimeoutSecondsSchema.nullish(),
@@ -37,7 +38,7 @@ export const updateSubscriptionInputSchema = z.object({
   overridePollMinutes: pollingIntervalSchema.nullish(),
   overrideFetchTimeoutSeconds: fetchTimeoutSecondsSchema.nullish(),
   includeInAggregateViews: z.boolean().optional(),
-  url: z.url().optional(),
+  url: feedUrlSchema.optional(),
 });
 
 export const subscriptionTransferItemSchema = z.object({
@@ -72,6 +73,18 @@ export const entryQuerySchema = z.object({
 
 export const bulkMarkReadInputSchema = z.object({
   feedId: z.string().cuid().optional(),
+  publishedAfter: z.iso.datetime().optional(),
+  publishedBefore: z.iso.datetime().optional(),
+});
+
+// `markedAt` identifies the batch, so the same request can be undone.
+export const bulkMarkReadResultSchema = z.object({
+  count: z.number().int(),
+  markedAt: z.iso.datetime(),
+});
+
+export const undoMarkReadInputSchema = z.object({
+  markedAt: z.iso.datetime(),
 });
 
 export const hexColorSchema = z.string().regex(/^#[0-9a-f]{6}$/i);
@@ -92,7 +105,15 @@ export const readingPreferencesSchema = z.object({
     "google",
   ]).default("literata"),
   googleFont: z.string().trim().min(1).max(80).nullable().default(null),
-  size: z.enum(["xs", "s", "m", "l", "xl"]).default("m"),
+  size: z.enum([
+    "xs",
+    "s",
+    "m",
+    "l",
+    "xl",
+    "xxl",
+    "xxxl",
+  ]).default("m"),
   lineSpacing: z.enum(["compact", "comfortable", "airy"]).default("comfortable"),
   width: z.enum(["narrow", "standard", "wide"]).default("standard"),
   themeMode: z.enum(["system", "fixed"]).default("system"),
@@ -119,6 +140,7 @@ export const fontCatalogSchema = z.object({
 });
 
 export const setupStatusSchema = z.object({
+  instanceName: z.string().nullable(),
   setupCompleted: z.boolean(),
 });
 
@@ -213,6 +235,7 @@ export type SubscriptionTransferDto = z.infer<typeof subscriptionTransferSchema>
 export type SubscriptionImportResultDto = z.infer<typeof subscriptionImportResultSchema>;
 export type EntryQuery = z.infer<typeof entryQuerySchema>;
 export type BulkMarkReadInput = z.infer<typeof bulkMarkReadInputSchema>;
+export type BulkMarkReadResult = z.infer<typeof bulkMarkReadResultSchema>;
 export type UpdateSettingsInput = z.infer<typeof updateSettingsInputSchema>;
 export type SetupStatus = z.infer<typeof setupStatusSchema>;
 export type UserDto = z.infer<typeof userSchema>;

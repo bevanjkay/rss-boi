@@ -8,32 +8,46 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api, ApiError } from "@/lib/api";
 import { DEFAULT_READING_PREFERENCES } from "@/lib/appearance";
-import { checkTheme, DEFAULT_DARK_THEME, DEFAULT_LIGHT_THEME, getAllThemes, getThemeScheme } from "@/lib/themes";
+import { checkTheme, getAllThemes, getThemeScheme, MAX_CUSTOM_THEMES, withoutTheme, withThemeRestored } from "@/lib/themes";
 import { cn } from "@/lib/utils";
 import { useAppearance } from "./appearance-context";
 import { OptionGroup, SizeOptions, SpacingOptions, ThemeGrid, TypefaceOptions, WidthOptions } from "./appearance-controls";
+import { ensureFontPreview } from "./font-previews";
+import { SaveStatus } from "./SaveStatus";
+import { useToast } from "./toast-context";
 
-const MAX_CUSTOM_THEMES = 12;
+const READING_PREFERENCES = [
+  "googleFont",
+  "lineSpacing",
+  "size",
+  "typeface",
+  "width",
+] as const;
+const THEME_PREFERENCES = [
+  "accentColor",
+  "customThemes",
+  "darkTheme",
+  "lightTheme",
+  "theme",
+  "themeMode",
+] as const;
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 
-function SaveStatus() {
-  const { saveState } = useAppearance();
-  const message = {
-    error: "Not saved yet. Your changes will sync when RSS Boi can reach the server.",
-    idle: "",
-    saved: "Saved to your account.",
-    saving: "Saving...",
-  }[saveState];
+function FontName({ family, isOnServer }: { family: string; isOnServer: boolean }) {
+  useEffect(() => {
+    if (isOnServer)
+      void ensureFontPreview(family);
+  }, [family, isOnServer]);
 
   return (
-    <p
-      aria-live="polite"
-      className={cn("min-h-4 text-xs", saveState === "error"
-        ? "text-warning"
-        : "text-muted-foreground")}
+    <span
+      className={cn("truncate", isOnServer && "text-lg leading-none")}
+      style={isOnServer
+        ? { fontFamily: `"${family}", ui-sans-serif, system-ui, sans-serif` }
+        : undefined}
     >
-      {message}
-    </p>
+      {family}
+    </span>
   );
 }
 
@@ -142,7 +156,7 @@ function GoogleFontPicker({ onClose }: { onClose: () => void }) {
                                 onClick={() => void choose(item.family)}
                                 type="button"
                               >
-                                <span className="truncate">{item.family}</span>
+                                <FontName family={item.family} isOnServer={catalog.onServer.includes(item.family)} />
                                 <span className="shrink-0 text-xs text-muted-foreground">
                                   {pendingFamily === item.family
                                     ? "Loading..."
@@ -170,7 +184,7 @@ function GoogleFontOption({ name, onOpenPicker }: { name: string; onOpenPicker: 
   const checked = preferences.typeface === "google" && !!googleFont;
 
   return (
-    <label className="flex cursor-pointer flex-col gap-1 rounded-lg border border-dashed border-border px-3 py-2.5 transition-colors hover:bg-accent has-[:checked]:border-solid has-[:checked]:border-primary has-[:checked]:bg-primary/10 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring">
+    <label className="flex cursor-pointer flex-col gap-1 rounded-lg border border-dashed border-border px-3 py-2.5 transition-colors hover:bg-accent has-[:checked]:border-solid has-[:checked]:border-primary has-[:checked]:bg-primary/10 outline-offset-2 outline-ring has-[:focus-visible]:outline-2">
       <input
         checked={checked}
         className="sr-only"
@@ -198,9 +212,9 @@ function GoogleFontOption({ name, onOpenPicker }: { name: string; onOpenPicker: 
 
 function ReadingPreview() {
   return (
-    <figure aria-label="Preview of an article with your reading options" className="min-w-0 overflow-hidden rounded-xl border border-border bg-card px-5 py-6 sm:px-8 sm:py-8">
-      <div className="mx-auto" style={{ maxWidth: "var(--reading-measure)" }}>
-        <p className="mb-3 text-sm text-muted-foreground">The Slow Web · 2 hours ago</p>
+    <figure aria-label="Preview of an article with your reading options" className="min-w-0 overflow-hidden rounded-xl border border-border bg-card px-5 py-6 max-lg:order-first sm:px-8 sm:py-8">
+      <div className="reading-column mx-auto">
+        <p className="mb-3 font-sans text-sm text-muted-foreground">The Slow Web · 2 hours ago</p>
         <p className="reading-title mb-6 text-balance text-foreground">Reading that suits you</p>
         <div className="prose-article">
           <p>
@@ -211,7 +225,7 @@ function ReadingPreview() {
             you sign in on.
           </p>
           <blockquote>A good reading view gets out of the way and lets the writing speak.</blockquote>
-          <p>Changes apply as you make them, so you can judge them here before you open your next post.</p>
+          <p className="max-sm:hidden">Changes apply as you make them, so you can judge them here before you open your next post.</p>
         </div>
       </div>
     </figure>
@@ -224,13 +238,13 @@ export function ReadingSettingsCard() {
   const { googleFont, typeface } = useAppearance().preferences;
 
   return (
-    <Card className="sm:col-span-2">
+    <Card className="min-w-0 sm:col-span-2">
       <CardHeader className="flex-row flex-wrap items-start justify-between gap-x-6 gap-y-2 space-y-0">
         <div className="space-y-1.5">
           <h2 className="font-semibold leading-none tracking-tight">Reading</h2>
           <CardDescription>How articles look. Saved to your account, so they follow you to every device.</CardDescription>
         </div>
-        <SaveStatus />
+        <SaveStatus only={READING_PREFERENCES} />
       </CardHeader>
       <CardContent className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
         <div className="grid content-start gap-6">
@@ -239,14 +253,17 @@ export function ReadingSettingsCard() {
             {isPickerOpen
               ? <GoogleFontPicker onClose={() => setIsPickerOpen(false)} />
               : typeface === "google" && googleFont
-                ? <Button className="w-fit" onClick={() => setIsPickerOpen(true)} size="sm" variant="ghost">Choose a different Google Font</Button>
+                ? <Button className="w-fit max-w-full whitespace-normal touch:h-auto touch:min-h-11" onClick={() => setIsPickerOpen(true)} size="sm" variant="ghost">Choose a different Google Font</Button>
                 : null}
           </div>
           <SizeOptions />
           <SpacingOptions />
-          <WidthOptions />
+          {/* Phones are narrower than every step, so there it would change nothing. */}
+          <div className="max-md:hidden">
+            <WidthOptions />
+          </div>
           <Button
-            className="w-fit"
+            className="w-fit max-w-full whitespace-normal touch:h-auto touch:min-h-11"
             onClick={() => update({
               googleFont: DEFAULT_READING_PREFERENCES.googleFont,
               lineSpacing: DEFAULT_READING_PREFERENCES.lineSpacing,
@@ -283,7 +300,7 @@ function ColorField({ label, onChange, value }: { label: string; onChange: (valu
       <div className="flex items-center gap-2">
         <input
           aria-label={`${label} colour picker`}
-          className="h-9 w-11 shrink-0 cursor-pointer rounded-md border border-border bg-transparent p-1 max-lg:h-11"
+          className="h-9 w-11 shrink-0 cursor-pointer rounded-md border border-border bg-transparent p-1 touch:h-11"
           onChange={event => onChange(event.target.value)}
           type="color"
           value={value}
@@ -325,6 +342,20 @@ function ContrastReadout({ label, ratio, threshold, good, poor }: { good: string
         {passes ? good : poor}
       </span>
     </div>
+  );
+}
+
+function AccentReadout({ label, ratio }: { label: string; ratio: number }) {
+  return (
+    <ContrastReadout
+      good="Easy to read"
+      label={label}
+      poor={ratio < 3
+        ? "Hard to see against the background"
+        : "Faint, so links and labels use a stronger shade"}
+      ratio={ratio}
+      threshold={4.5}
+    />
   );
 }
 
@@ -411,7 +442,7 @@ function ThemeBuilder({ initial, onDone }: { initial: CustomTheme | null; onDone
           ratio={check.text}
           threshold={4.5}
         />
-        <ContrastReadout good="Easy to see" label="Accent on background" poor="Hard to see against the background" ratio={check.accent} threshold={3} />
+        <AccentReadout label="Accent on background" ratio={check.accent} />
       </div>
 
       <div className="flex flex-wrap gap-2">
@@ -424,6 +455,7 @@ function ThemeBuilder({ initial, onDone }: { initial: CustomTheme | null; onDone
 
 export function ThemeSettingsCard() {
   const { activeTheme, preferences, systemScheme, update } = useAppearance();
+  const showToast = useToast();
   const [editing, setEditing] = useState<CustomTheme | "new" | null>(null);
   const themes = getAllThemes(preferences.customThemes);
   const lightThemes = themes.filter(theme => getThemeScheme(theme) === "light");
@@ -435,27 +467,23 @@ export function ThemeSettingsCard() {
     .filter(theme => theme !== undefined);
 
   const deleteTheme = (theme: CustomTheme) => {
-    update({
-      customThemes: preferences.customThemes.filter(item => item.id !== theme.id),
-      darkTheme: preferences.darkTheme === theme.id
-        ? DEFAULT_DARK_THEME
-        : preferences.darkTheme,
-      lightTheme: preferences.lightTheme === theme.id
-        ? DEFAULT_LIGHT_THEME
-        : preferences.lightTheme,
-      theme: preferences.theme === theme.id
-        ? (systemScheme === "dark"
-            ? DEFAULT_DARK_THEME
-            : DEFAULT_LIGHT_THEME)
-        : preferences.theme,
+    const before = preferences;
+
+    update(withoutTheme(before, theme.id, systemScheme));
+    showToast(`Deleted ${theme.name}.`, "default", {
+      label: "Undo",
+      onClick: () => update(current => withThemeRestored(current, before, theme)),
     });
   };
 
   return (
-    <Card className="sm:col-span-2">
-      <CardHeader>
-        <h2 className="font-semibold leading-none tracking-tight">Theme</h2>
-        <CardDescription>Colours for the whole app. Follow your device's light and dark mode, or keep one theme all the time.</CardDescription>
+    <Card className="min-w-0 sm:col-span-2">
+      <CardHeader className="flex-row flex-wrap items-start justify-between gap-x-6 gap-y-2 space-y-0">
+        <div className="space-y-1.5">
+          <h2 className="font-semibold leading-none tracking-tight">Theme</h2>
+          <CardDescription>Colours for the whole app. Follow your device's light and dark mode, or keep one theme all the time.</CardDescription>
+        </div>
+        <SaveStatus only={THEME_PREFERENCES} />
       </CardHeader>
       <CardContent className="grid gap-6">
         <OptionGroup
@@ -502,13 +530,10 @@ export function ThemeSettingsCard() {
                   <ColorField label="Accent" onChange={accentColor => update({ accentColor })} value={preferences.accentColor} />
                   <div className="rounded-md bg-secondary/50 px-3">
                     {themesInUse.map(theme => (
-                      <ContrastReadout
-                        good="Easy to see"
+                      <AccentReadout
                         key={theme.id}
                         label={`On ${theme.name}`}
-                        poor="Hard to see against the background"
                         ratio={checkTheme({ ...theme, accent: preferences.accentColor! }).accent}
-                        threshold={3}
                       />
                     ))}
                   </div>

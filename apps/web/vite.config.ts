@@ -47,7 +47,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ["**/*.{css,html,ico,png,svg,js}", "**/literata-latin*.woff2", "**/atkinson-hyperlegible-next-latin-wght*.woff2"],
-        globIgnores: ["**/config.js"],
+        // The 512px icons are only fetched when the app is installed.
+        globIgnores: ["**/config.js", "**/app-icons/*-512x512.png"],
         navigateFallback: "/index.html",
         runtimeCaching: [
           {

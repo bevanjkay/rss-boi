@@ -7,8 +7,10 @@ import {
   subscriptionTransferSchema,
   updateSubscriptionInputSchema,
 } from "@rss-boi/shared";
+import { networkPolicy } from "../../config/env.js";
 import { prisma } from "../../db/client.js";
 import { getUnreadStateFilter } from "../../lib/entry-filters.js";
+import { resolveFeedUrl } from "../../lib/feed-discovery.js";
 import { normalizeFeedUrl, queueFeedRefresh, refreshFeedSchedule } from "../../lib/feeds.js";
 import { feedSummarySelect, serializeSubscription } from "../../lib/serializers.js";
 import { requireAuth } from "../../middleware/require-auth.js";
@@ -23,6 +25,28 @@ const subscriptionInclude = {
     },
   },
 } satisfies Prisma.SubscriptionInclude;
+
+/** The feed for an address someone typed, which may be a website that links to its feed. */
+async function findOrCreateFeed(input: string, timeoutSeconds: number | null | undefined) {
+  const url = normalizeFeedUrl(input);
+  const known = await prisma.feed.findUnique({
+    where: { url },
+    select: { id: true, lastSuccessAt: true },
+  });
+
+  // A feed that has worked before is accepted even while its site is down.
+  if (known?.lastSuccessAt)
+    return known;
+
+  const feedUrl = normalizeFeedUrl(await resolveFeedUrl(url, { policy: networkPolicy, timeoutSeconds }));
+
+  return prisma.feed.upsert({
+    where: { url: feedUrl },
+    update: {},
+    create: { url: feedUrl },
+    select: { id: true },
+  });
+}
 
 export const subscriptionsModule: FastifyPluginAsync = async (fastify) => {
   fastify.get("/subscriptions", { preHandler: requireAuth }, async (request) => {
@@ -155,13 +179,7 @@ export const subscriptionsModule: FastifyPluginAsync = async (fastify) => {
 
   fastify.post("/subscriptions", { preHandler: requireAuth }, async (request, reply) => {
     const input = createSubscriptionInputSchema.parse(request.body);
-    const normalizedUrl = normalizeFeedUrl(input.url);
-
-    const feed = await prisma.feed.upsert({
-      where: { url: normalizedUrl },
-      update: {},
-      create: { url: normalizedUrl },
-    });
+    const feed = await findOrCreateFeed(input.url, input.overrideFetchTimeoutSeconds);
 
     const existing = await prisma.subscription.findUnique({
       where: {
@@ -201,6 +219,11 @@ export const subscriptionsModule: FastifyPluginAsync = async (fastify) => {
         id,
         userId: request.user!.id,
       },
+      include: {
+        feed: {
+          select: { url: true },
+        },
+      },
     });
 
     if (!existing)
@@ -209,13 +232,8 @@ export const subscriptionsModule: FastifyPluginAsync = async (fastify) => {
     let nextFeedId = existing.feedId;
     const previousFeedId = existing.feedId;
 
-    if (input.url) {
-      const normalizedUrl = normalizeFeedUrl(input.url);
-      const nextFeed = await prisma.feed.upsert({
-        where: { url: normalizedUrl },
-        update: {},
-        create: { url: normalizedUrl },
-      });
+    if (input.url && normalizeFeedUrl(input.url) !== existing.feed.url) {
+      const nextFeed = await findOrCreateFeed(input.url, input.overrideFetchTimeoutSeconds);
 
       const duplicate = await prisma.subscription.findFirst({
         where: {

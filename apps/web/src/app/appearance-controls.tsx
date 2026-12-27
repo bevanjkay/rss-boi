@@ -33,7 +33,7 @@ export function OptionGroup<T extends string>({
       <div className="grid auto-cols-fr grid-flow-col gap-1 rounded-lg border border-border bg-secondary/50 p-1">
         {options.map(option => (
           <label
-            className="flex min-h-9 cursor-pointer items-center justify-center rounded-md px-2 text-center text-sm text-muted-foreground transition-colors hover:text-foreground has-[:checked]:bg-card has-[:checked]:text-foreground has-[:checked]:shadow-sm has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring max-lg:min-h-11"
+            className="flex min-h-9 min-w-0 cursor-pointer items-center justify-center rounded-md px-1 text-center text-sm wrap-anywhere text-muted-foreground transition-colors hover:text-foreground has-[:checked]:bg-primary/10 has-[:checked]:text-foreground has-[:checked]:ring-1 has-[:checked]:ring-inset has-[:checked]:ring-primary outline-offset-2 outline-ring has-[:focus-visible]:outline-2 touch:min-h-11"
             key={option.id}
           >
             <input
@@ -62,7 +62,7 @@ export function TypefaceOptions({ compact = false, renderExtra }: { compact?: bo
       <div className={cn("grid gap-2", compact ? "grid-cols-[repeat(auto-fit,minmax(4.5rem,1fr))]" : "grid-cols-2")}>
         {TYPEFACES.map(typeface => (
           <label
-            className="flex cursor-pointer flex-col gap-1 rounded-lg border border-border px-3 py-2.5 transition-colors hover:bg-accent has-[:checked]:border-primary has-[:checked]:bg-primary/10 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring"
+            className="flex cursor-pointer flex-col gap-1 rounded-lg border border-border px-3 py-2.5 transition-colors hover:bg-accent has-[:checked]:border-primary has-[:checked]:bg-primary/10 outline-offset-2 outline-ring has-[:focus-visible]:outline-2"
             key={typeface.id}
           >
             <input
@@ -96,7 +96,7 @@ export function SizeOptions() {
       options={SIZE_STEPS.map((step, index) => ({
         content: (
           <>
-            <span aria-hidden="true" className="font-reading leading-none" style={{ fontSize: `${0.75 + index * 0.16}rem` }}>A</span>
+            <span aria-hidden="true" className="font-reading leading-none" style={{ fontSize: `${0.7 + index * 0.15}rem` }}>A</span>
             <span className="sr-only">{step.label}</span>
           </>
         ),
@@ -151,7 +151,7 @@ export function ThemeSwatch({
       <input checked={checked} className="sr-only" name={name} onChange={onSelect} type="radio" value={theme.id} />
       <span
         aria-hidden="true"
-        className="relative flex h-14 flex-col justify-center gap-1.5 rounded-lg px-3 ring-1 ring-border transition-shadow group-hover:ring-foreground/40 group-has-[:checked]:ring-2 group-has-[:checked]:ring-primary group-has-[:focus-visible]:ring-2 group-has-[:focus-visible]:ring-ring"
+        className="relative flex h-14 flex-col justify-center gap-1.5 rounded-lg px-3 ring-1 ring-border transition-shadow group-hover:ring-foreground/40 group-has-[:checked]:ring-2 group-has-[:checked]:ring-primary outline-offset-2 outline-ring group-has-[:focus-visible]:outline-2"
         style={{ backgroundColor: theme.background }}
       >
         <span className="h-1.5 w-3/4 rounded-full opacity-90" style={{ backgroundColor: theme.text }} />
@@ -173,11 +173,14 @@ export function ThemeSwatch({
 }
 
 export function ThemeGrid({
+  inRow = false,
   label,
   onSelect,
   selectedId,
   themes,
 }: {
+  /** One line that scrolls sideways, for sheets that shouldn't cover the article. */
+  inRow?: boolean;
   label: string;
   onSelect: (id: string) => void;
   selectedId: string;
@@ -188,7 +191,11 @@ export function ThemeGrid({
   return (
     <fieldset className="min-w-0">
       <legend className="mb-2 text-sm font-medium text-foreground">{label}</legend>
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-3">
+      <div
+        className={inRow
+          ? "-mx-4 flex gap-3 overflow-x-auto px-4 py-1 *:w-20 *:shrink-0 md:mx-0 md:grid md:grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] md:overflow-visible md:p-0 md:*:w-auto"
+          : "grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-3"}
+      >
         {themes.map(theme => (
           <ThemeSwatch checked={theme.id === selectedId} key={theme.id} name={groupId} onSelect={() => onSelect(theme.id)} theme={theme} />
         ))}

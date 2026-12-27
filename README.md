@@ -52,6 +52,17 @@ These instructions use the root [docker-compose.yml](./docker-compose.yml), whic
 
 5. Complete the bootstrap flow in the browser to create the initial admin account and instance name.
 
+### Adding people
+
+Each person needs their own account. Create one from the server:
+
+```bash
+docker compose exec api pnpm --filter @rss-boi/api users:create \
+  --email person@example.com --password 'a-temporary-password'
+```
+
+Add `--role admin` for another admin. If someone forgets their password, set a new one with `users:reset-password`, which takes the same `--email` and `--password`. `users:disable --email person@example.com` stops an account from signing in.
+
 ### Feeds on your local network
 
 Outbound fetches to private, loopback, and reserved addresses are blocked by default to prevent SSRF (a feed URL pointing at `169.254.169.254` or an internal service would otherwise be fetched by the server and returned to the subscriber).
@@ -147,6 +158,12 @@ Run TypeScript checks:
 pnpm typecheck
 ```
 
+Run tests:
+
+```bash
+pnpm test
+```
+
 Build all packages:
 
 ```bash
@@ -163,4 +180,4 @@ pnpm build
 1. Start the dev stack with Docker Compose.
 2. Apply Prisma migrations when the schema changes.
 3. Re-run `pnpm db:generate` after Prisma schema updates.
-4. Use `pnpm lint` and `pnpm typecheck` before pushing changes.
+4. Use `pnpm lint`, `pnpm typecheck` and `pnpm test` before pushing changes.

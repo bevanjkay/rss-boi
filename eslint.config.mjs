@@ -23,8 +23,14 @@ export default antfu({
     "react-refresh/only-export-components": "off",
   },
 }, {
-  files: ["apps/web/src/app/App.tsx"],
+  files: ["apps/web/src/app/ArticlePanel.tsx"],
   rules: {
     "react-dom/no-dangerously-set-innerhtml": "off",
+  },
+}, {
+  // Tests use Node's built-in runner, which the preset rewrites to vitest.
+  files: ["**/*.test.ts"],
+  rules: {
+    "test/no-import-node-test": "off",
   },
 });

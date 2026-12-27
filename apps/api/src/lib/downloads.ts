@@ -34,7 +34,18 @@ export function getSafeDownloadName(value: string) {
   return safeName || "rss-boi-post";
 }
 
-function decodeHtmlEntities(value: string) {
+// Feeds and web pages can name characters that don't exist, which
+// `fromCodePoint` throws on. Browsers show the replacement character.
+function decodeCharacterReference(digits: string, radix: number) {
+  const codePoint = Number.parseInt(digits, radix);
+  const isSurrogate = codePoint >= 0xD800 && codePoint <= 0xDFFF;
+
+  return codePoint > 0x10FFFF || isSurrogate
+    ? "\uFFFD"
+    : String.fromCodePoint(codePoint);
+}
+
+export function decodeHtmlEntities(value: string) {
   const namedEntities: Record<string, string> = {
     amp: "&",
     apos: "'",
@@ -46,10 +57,10 @@ function decodeHtmlEntities(value: string) {
 
   return value.replace(/&(?:#(\d+)|#x([\da-f]+)|([a-z]+));/gi, (match, decimal: string | undefined, hex: string | undefined, named: string | undefined) => {
     if (decimal)
-      return String.fromCodePoint(Number.parseInt(decimal, 10));
+      return decodeCharacterReference(decimal, 10);
 
     if (hex)
-      return String.fromCodePoint(Number.parseInt(hex, 16));
+      return decodeCharacterReference(hex, 16);
 
     return named
       ? namedEntities[named.toLowerCase()] ?? match

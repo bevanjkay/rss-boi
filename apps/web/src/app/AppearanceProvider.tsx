@@ -19,6 +19,7 @@ export function AppearanceProvider({ children }: { children: React.ReactNode }) 
   const [systemScheme, setSystemScheme] = useState<ThemeScheme>(getSystemScheme);
   const [previewTheme, setPreviewTheme] = useState<ThemeDefinition | null>(null);
   const [saveState, setSaveState] = useState<AppearanceSaveState>("idle");
+  const [lastChanged, setLastChanged] = useState<readonly (keyof ReadingPreferences)[]>([]);
   const preferencesRef = useRef(preferences);
   const saveTimerRef = useRef<number | undefined>(undefined);
   const canSyncRef = useRef(false);
@@ -92,7 +93,13 @@ export function AppearanceProvider({ children }: { children: React.ReactNode }) 
     return () => window.removeEventListener("online", handleOnline);
   }, [save]);
 
-  const update = useCallback((changes: Partial<ReadingPreferences>) => {
+  const update = useCallback<AppearanceContextValue["update"]>((input) => {
+    const changes = typeof input === "function"
+      ? input(preferencesRef.current)
+      : input;
+    setLastChanged(Object.keys(changes) as (keyof ReadingPreferences)[]);
+    // Whatever was reported last was about an earlier change.
+    setSaveState("idle");
     const next = {
       ...preferencesRef.current,
       ...changes,
@@ -142,6 +149,7 @@ export function AppearanceProvider({ children }: { children: React.ReactNode }) 
     attachAccount,
     hydrate,
     preferences,
+    lastChanged,
     saveState,
     setPreviewTheme,
     systemScheme,
@@ -151,6 +159,7 @@ export function AppearanceProvider({ children }: { children: React.ReactNode }) 
     hydrate,
     preferences,
     previewTheme,
+    lastChanged,
     saveState,
     systemScheme,
     update,

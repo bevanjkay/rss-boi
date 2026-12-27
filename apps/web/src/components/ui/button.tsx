@@ -14,11 +14,11 @@ const buttonVariants = cva(
     },
     variants: {
       size: {
-        "default": "h-9 px-4 py-2 max-lg:h-11",
-        "icon": "h-9 w-9 max-lg:h-11 max-lg:w-11",
+        "default": "h-9 px-4 py-2 touch:h-11",
+        "icon": "h-9 w-9 touch:h-11 touch:w-11",
         "icon-lg": "h-11 w-11",
         "lg": "h-10 rounded-md px-8",
-        "sm": "h-8 rounded-md px-3 text-xs max-lg:h-11 max-lg:px-4 max-lg:text-sm",
+        "sm": "h-8 rounded-md px-3 text-xs touch:h-11 touch:px-4 touch:text-sm",
       },
       variant: {
         default:
@@ -26,7 +26,7 @@ const buttonVariants = cva(
         destructive:
           "bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90",
         ghost: "hover:bg-accent hover:text-accent-foreground",
-        link: "text-primary underline-offset-4 hover:underline",
+        link: "text-primary-text underline-offset-4 hover:underline",
         outline:
           "border border-border bg-background shadow-sm hover:bg-accent hover:text-accent-foreground",
         secondary:
