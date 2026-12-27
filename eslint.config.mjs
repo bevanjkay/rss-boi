@@ -23,7 +23,7 @@ export default antfu({
     "react-refresh/only-export-components": "off",
   },
 }, {
-  files: ["apps/web/src/app/App.tsx"],
+  files: ["apps/web/src/app/ArticlePanel.tsx"],
   rules: {
     "react-dom/no-dangerously-set-innerhtml": "off",
   },
