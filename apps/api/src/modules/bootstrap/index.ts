@@ -8,11 +8,13 @@ import { createUserSession } from "../../lib/session.js";
 
 type CreatedUser = Awaited<ReturnType<typeof prisma.user.create>>;
 
-async function isSetupCompleted(): Promise<boolean> {
-  const settings = await prisma.instanceSettings.findUnique({
+function getInstanceSettings() {
+  return prisma.instanceSettings.findUnique({
     where: { id: "instance" },
   });
+}
 
+async function isSetupCompleted(settings: Awaited<ReturnType<typeof getInstanceSettings>>): Promise<boolean> {
   if (settings?.setupCompleted)
     return true;
 
@@ -22,8 +24,11 @@ async function isSetupCompleted(): Promise<boolean> {
 
 export const bootstrapModule: FastifyPluginAsync = async (fastify) => {
   fastify.get("/setup/status", async () => {
+    const settings = await getInstanceSettings();
+
     return setupStatusSchema.parse({
-      setupCompleted: await isSetupCompleted(),
+      instanceName: settings?.instanceName ?? null,
+      setupCompleted: await isSetupCompleted(settings),
     });
   });
 
@@ -35,7 +40,7 @@ export const bootstrapModule: FastifyPluginAsync = async (fastify) => {
       },
     },
   }, async (request, reply) => {
-    if (await isSetupCompleted())
+    if (await isSetupCompleted(await getInstanceSettings()))
       return reply.code(409).send({ message: "Initial setup has already been completed." });
 
     const input = bootstrapInputSchema.parse(request.body);

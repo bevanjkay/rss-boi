@@ -28,9 +28,11 @@ export async function buildApp() {
       || (typeof candidate.name === "string" && candidate.name.includes("ZodError"));
 
     if (isValidationError) {
+      const { issues } = error as ZodError;
+
       return reply.code(400).send({
-        message: "Validation failed.",
-        issues: (error as ZodError).issues.map(issue => ({
+        message: issues[0]?.message ?? "Validation failed.",
+        issues: issues.map(issue => ({
           message: issue.message,
           path: issue.path.join("."),
         })),

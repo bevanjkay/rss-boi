@@ -246,9 +246,11 @@ export async function assertPublicUrl(rawUrl: string, policy: NetworkPolicy): Pr
     if (isAllowedAddress(policy, address, port))
       continue;
 
-    throw new Error(`Refusing to fetch private or reserved address: ${address}`);
+    throw new PrivateAddressError(`Refusing to fetch private or reserved address: ${address}`);
   }
 }
+
+export class PrivateAddressError extends Error {}
 
 export interface SafeFetchOptions {
   maxRedirects?: number;

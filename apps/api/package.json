@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "start": "node dist/apps/api/src/index.js",
+    "test": "tsx --test test/*.test.ts",
     "typecheck": "tsc --noEmit",
     "users:create": "tsx src/cli/index.ts users:create",
     "users:disable": "tsx src/cli/index.ts users:disable",

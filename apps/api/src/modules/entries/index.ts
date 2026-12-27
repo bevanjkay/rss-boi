@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync, FastifyReply } from "fastify";
 import type { Prisma } from "../../db/client.js";
 import { Buffer } from "node:buffer";
-import { bulkMarkReadInputSchema, entryQuerySchema } from "@rss-boi/shared";
+import { bulkMarkReadInputSchema, bulkMarkReadResultSchema, entryQuerySchema, undoMarkReadInputSchema } from "@rss-boi/shared";
 import { z } from "zod";
 import { networkPolicy } from "../../config/env.js";
 import { prisma } from "../../db/client.js";
@@ -88,9 +88,29 @@ function buildCursorFilter(cursor: EntryCursor): Prisma.EntryWhereInput {
   };
 }
 
+function getPublishedFilter({ publishedAfter, publishedBefore }: { publishedAfter?: string | undefined; publishedBefore?: string | undefined }): Prisma.EntryWhereInput {
+  if (!publishedAfter && !publishedBefore)
+    return {};
+
+  return {
+    publishedAt: {
+      ...(publishedAfter
+        ? {
+            gte: new Date(publishedAfter),
+          }
+        : {}),
+      ...(publishedBefore
+        ? {
+            lt: new Date(publishedBefore),
+          }
+        : {}),
+    },
+  };
+}
+
 export const entriesModule: FastifyPluginAsync = async (fastify) => {
   const getEntryArticleHtml = (entry: { contentHtml: string | null; summary: string | null }) =>
-    entry.contentHtml ?? `<p>${entry.summary ?? "No article content was captured for this entry."}</p>`;
+    entry.contentHtml ?? `<p>${entry.summary ?? "No article content was captured for this post."}</p>`;
 
   const getEntryImageHtml = (entry: { contentHtml: string | null; summary: string | null }) =>
     [entry.contentHtml, entry.summary].filter((value): value is string => !!value).join("\n");
@@ -257,7 +277,7 @@ export const entriesModule: FastifyPluginAsync = async (fastify) => {
       return reply.code(404).send({ message: "Entry not found." });
 
     const sourceUrl = getEntrySourceUrl(entry);
-    const title = entry.title ?? sourceUrl ?? "Untitled entry";
+    const title = entry.title ?? sourceUrl ?? "Untitled post";
     const baseName = getEntryDownloadName(entry);
     const imageSources = getEntryImageSources(entry, requestedImageSources);
     const downloadedImages = await downloadImages(imageSources, baseName);
@@ -267,7 +287,7 @@ export const entriesModule: FastifyPluginAsync = async (fastify) => {
         ? [pdfImage]
         : [];
     });
-    const articleText = getPlainTextFromHtml(getEntryArticleHtml(entry)) || "No article content was captured for this entry.";
+    const articleText = getPlainTextFromHtml(getEntryArticleHtml(entry)) || "No article content was captured for this post.";
     const meta = [
       `Feed: ${entry.feed.title ?? "Untitled feed"}`,
       `Published: ${entry.publishedAt
@@ -322,21 +342,7 @@ export const entriesModule: FastifyPluginAsync = async (fastify) => {
         filters.push(buildCursorFilter(decodedCursor));
     }
 
-    if (query.publishedAfter) {
-      filters.push({
-        publishedAt: {
-          gte: new Date(query.publishedAfter),
-        },
-      });
-    }
-
-    if (query.publishedBefore) {
-      filters.push({
-        publishedAt: {
-          lt: new Date(query.publishedBefore),
-        },
-      });
-    }
+    filters.push(getPublishedFilter(query));
 
     if (query.status === "unread")
       filters.push(getUnreadStateFilter(request.user!.id));
@@ -392,6 +398,7 @@ export const entriesModule: FastifyPluginAsync = async (fastify) => {
               feedId: input.feedId,
             }
           : {}),
+        ...getPublishedFilter(input),
         ...getUnreadStateFilter(request.user!.id),
       },
       select: {
@@ -399,13 +406,10 @@ export const entriesModule: FastifyPluginAsync = async (fastify) => {
       },
     });
 
-    if (!unreadEntries.length)
-      return reply.code(204).send();
-
     const entryIds = unreadEntries.map(entry => entry.id);
     const now = new Date();
 
-    await prisma.$transaction([
+    const [created, updated] = await prisma.$transaction([
       prisma.userEntryState.createMany({
         data: entryIds.map(entryId => ({
           userId: request.user!.id,
@@ -429,6 +433,28 @@ export const entriesModule: FastifyPluginAsync = async (fastify) => {
         },
       }),
     ]);
+
+    return bulkMarkReadResultSchema.parse({
+      // Only what this request changed, which is also all that undoing it restores.
+      count: created.count + updated.count,
+      markedAt: now.toISOString(),
+    });
+  });
+
+  fastify.post("/entries/read/undo", { preHandler: requireAuth }, async (request, reply) => {
+    const input = undoMarkReadInputSchema.parse(request.body);
+
+    await prisma.userEntryState.updateMany({
+      where: {
+        userId: request.user!.id,
+        isRead: true,
+        readAt: new Date(input.markedAt),
+      },
+      data: {
+        isRead: false,
+        readAt: null,
+      },
+    });
 
     return reply.code(204).send();
   });
