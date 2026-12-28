@@ -8,3 +8,9 @@ overrides:
   # PrismaPg is structurally incompatible with the one it expects, failing the
   # typecheck. Keep the whole tree on the version declared in package.json.
   "@types/pg": "$@types/pg"
+  # Security fixes the parent packages' own ranges exclude. Each selector only
+  # matches the vulnerable line, so it goes inert once the parent moves on.
+  effect@3.20.0: ^3.22.1
+  glob@11: ^14.0.6
+  katex@0.16: ^0.18.2
+  mysql2@3.24.4: ^3.25.0
