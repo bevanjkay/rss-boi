@@ -19,10 +19,10 @@
     "pg": "^8.23.1",
     "pino": "^10.4.0",
     "rss-parser": "^3.13.0",
-    "sanitize-html": "^2.18.2",
+    "sanitize-html": "^2.19.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "tsx": "^4.23.15"
+    "tsx": "^4.23.16"
   }
 }
