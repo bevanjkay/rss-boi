@@ -83,7 +83,7 @@ Each comma-separated entry is an IP, an IPv4 CIDR range, or a hostname, with an 
 
 ### Hacker News
 
-Add one of these addresses to follow that page as a feed:
+Turn on a page under Hacker News in Settings to follow it as a feed. Adding its address under Feeds does the same:
 
 - `news.ycombinator.com`: the front page
 - `news.ycombinator.com/newest`: new stories
