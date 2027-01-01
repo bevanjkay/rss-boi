@@ -199,6 +199,8 @@ const entryBaseSchema = z.object({
   url: z.string().nullable(),
   author: z.string().nullable(),
   publishedAt: z.string().nullable(),
+  // Not on the page its feed follows, so left out of the feed's unread count.
+  isDelisted: z.boolean(),
   isRead: z.boolean(),
   feed: z.object({
     id: z.string().cuid(),

@@ -1,7 +1,7 @@
-import type { EntryListItemDto } from "@rss-boi/shared";
+import type { EntryDto, EntryListItemDto } from "@rss-boi/shared";
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { groupEntriesByDay, isPositionLoaded, withEntry } from "../src/app/entries";
+import { groupEntriesByDay, isPositionLoaded, withEntry, withListState, withoutRepeats } from "../src/app/entries";
 
 function entry(id: string, publishedAt: string | null): EntryListItemDto {
   return {
@@ -12,6 +12,7 @@ function entry(id: string, publishedAt: string | null): EntryListItemDto {
       title: null,
     },
     id,
+    isDelisted: false,
     isRead: false,
     preview: "",
     publishedAt,
@@ -43,8 +44,30 @@ it("breaks ties on id, newest id first", () => {
   assert.deepEqual(ids(withEntry([c, a], entry("b", middle.publishedAt))), ["c", "b", "a"]);
 });
 
-it("puts an open story that has dropped off a ranked page at the bottom", () => {
-  assert.deepEqual(ids(withEntry([oldest, middle], newest, { isRanked: true })), ["oldest", "middle", "newest"]);
+it("puts an open story that isn't in a ranked list at the top", () => {
+  assert.deepEqual(ids(withEntry([oldest, middle], newest, { isRanked: true })), ["newest", "oldest", "middle"]);
+  assert.deepEqual(ids(withEntry([newest, middle], oldest, { isRanked: true })), ["oldest", "newest", "middle"]);
+});
+
+it("lists a story once when it moves down a ranked page between loads", () => {
+  assert.deepEqual(ids(withoutRepeats([newest, middle, oldest, middle])), ["newest", "middle", "oldest"]);
+});
+
+it("takes what a refresh can change about an open article from the list", () => {
+  const { preview, ...rest } = middle;
+  const article: EntryDto = {
+    ...rest,
+    commentsUrl: null,
+    contentHtml: null,
+    isDelisted: true,
+    summary: preview,
+  };
+  const updated = withListState(article, { ...middle, isRead: true });
+
+  assert.equal(updated.isDelisted, false);
+  assert.equal(updated.isRead, true);
+  assert.equal(withListState(article, { ...middle, isDelisted: true }), article);
+  assert.equal(withListState(article, null), article);
 });
 
 it("leaves the list alone when the article is already in it", () => {

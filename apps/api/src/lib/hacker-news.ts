@@ -101,31 +101,64 @@ export async function fetchHackerNewsComments(itemId: number, { policy }: { poli
   }
 }
 
-async function fetchStories(page: HackerNewsPage, policy: NetworkPolicy) {
-  const signal = AbortSignal.timeout(LIST_TIMEOUT_MS);
-  const listedIds = await fetchJson<number[]>(getHackerNewsListUrl(page), policy, signal) ?? [];
-  const stories = await fetchJson<HackerNewsStories>(getHackerNewsStoriesUrl(page, listedIds), policy, signal);
+/** Marks a place in a ranked list, where the usual cursor marks a date. */
+export function encodeRankedCursor(offset: number): string {
+  return `rank:${offset}`;
+}
 
-  if (!stories?.hits.length)
+export function decodeRankedCursor(cursor: string): number | null {
+  const offset = /^rank:([1-9]\d{0,2})$/.exec(cursor)?.[1];
+  return offset
+    ? Number(offset)
+    : null;
+}
+
+async function fetchStories(page: HackerNewsPage, offset: number, policy: NetworkPolicy) {
+  const signal = AbortSignal.timeout(LIST_TIMEOUT_MS);
+  const allIds = await fetchJson<number[]>(getHackerNewsListUrl(page), policy, signal);
+
+  if (!allIds?.length)
     throw new Error("Hacker News listed no stories");
 
+  // The list can shrink before someone scrolls to the end of it.
+  const listedIds = allIds.slice(offset);
+  const stories = listedIds.length
+    ? await fetchJson<HackerNewsStories>(getHackerNewsStoriesUrl(page, listedIds), policy, signal)
+    : { hits: [] };
+
+  // Only the last few places can hold nothing but job ads, which aren't stories.
+  if (!stories || (offset === 0 && !stories.hits.length))
+    throw new Error("Hacker News returned no stories");
+
+  const parsed = parseHackerNewsStories({ ...stories, listedIds }, page);
+
   return {
-    ...parseHackerNewsStories({ ...stories, listedIds }, page),
+    ...parsed,
     fetchedAt: new Date(),
+    nextOffset: listedIds.length > parsed.listedGuids.length
+      ? offset + parsed.listedGuids.length
+      : null,
   };
 }
 
-const recentStories = new Map<HackerNewsPage, { expiresAt: number; stories: ReturnType<typeof fetchStories> }>();
+const recentStories = new Map<string, { expiresAt: number; stories: ReturnType<typeof fetchStories> }>();
 
-/** The stories on a page right now, in its order. Everyone who opens it within a minute shares one fetch. */
-export function getHackerNewsStories(page: HackerNewsPage, { policy }: { policy: NetworkPolicy }): ReturnType<typeof fetchStories> {
-  const recent = recentStories.get(page);
+/**
+ * The stories on a page right now, in its order, or those further down from
+ * `offset`. Everyone who opens it within a minute shares one fetch.
+ */
+export function getHackerNewsStories(
+  page: HackerNewsPage,
+  { offset = 0, policy }: { offset?: number; policy: NetworkPolicy },
+): ReturnType<typeof fetchStories> {
+  const key = `${page}:${offset}`;
+  const recent = recentStories.get(key);
 
   if (recent && recent.expiresAt > Date.now())
     return recent.stories;
 
-  const stories = fetchStories(page, policy);
-  recentStories.set(page, { expiresAt: Date.now() + LIST_LIFETIME_MS, stories });
-  stories.catch(() => recentStories.delete(page));
+  const stories = fetchStories(page, offset, policy);
+  recentStories.set(key, { expiresAt: Date.now() + LIST_LIFETIME_MS, stories });
+  stories.catch(() => recentStories.delete(key));
   return stories;
 }

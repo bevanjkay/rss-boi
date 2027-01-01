@@ -69,6 +69,21 @@ function compareEntries(left: Pick<EntryDto, "id" | "publishedAt">, right: Pick<
       : 1;
 }
 
+/** An open article with what a refresh of the list can change about it, which its own cached copy misses. */
+export function withListState(article: EntryDto, listItem: EntryListItemDto | null): EntryDto {
+  if (!listItem || (listItem.isDelisted === article.isDelisted && listItem.isRead === article.isRead))
+    return article;
+
+  return { ...article, isDelisted: listItem.isDelisted, isRead: listItem.isRead };
+}
+
+/** A ranked list can shift between loading one page and the next, which repeats stories that moved down. */
+export function withoutRepeats(entries: EntryListItemDto[]) {
+  return [
+    ...new Map(entries.map(entry => [entry.id, entry])).values(),
+  ];
+}
+
 /** Whether the loaded pages reach far enough to know where `entry` belongs in the list. */
 export function isPositionLoaded(entries: EntryListItemDto[], entry: Pick<EntryDto, "id" | "publishedAt">, hasMore: boolean) {
   const last = entries.at(-1);
@@ -78,15 +93,15 @@ export function isPositionLoaded(entries: EntryListItemDto[], entry: Pick<EntryD
 /**
  * The list with the open article in its place. Unread stops including an
  * article once it is read, and a restored link can point past the first page,
- * but previous and next still need to know where the reader is. A story missing
- * from a ranked list has dropped off the bottom of it.
+ * but previous and next still need to know where the reader is. A ranked list
+ * can't say where a story missing from it belongs, so that one goes on top.
  */
 export function withEntry(entries: EntryListItemDto[], entry: EntryListItemDto, { isRanked = false } = {}) {
   if (entries.some(item => item.id === entry.id))
     return entries;
 
   const index = isRanked
-    ? -1
+    ? 0
     : entries.findIndex(item => compareEntries(entry, item) < 0);
   return index === -1
     ? [...entries, entry]

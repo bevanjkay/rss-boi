@@ -89,7 +89,7 @@ Turn on a page under Hacker News in Settings to follow it as a feed. Adding its 
 - `news.ycombinator.com/newest`: new stories
 - `news.ycombinator.com/show`: Show HN
 
-Opening the feed fetches the page there and then and lists its stories in Hacker News's own order. If Hacker News can't be reached, you get the stories from the last check. Stories are only stored to keep track of what you've read: one that leaves the page stops being listed or counted as unread, and is deleted a week later.
+Opening the feed fetches the page there and then and lists its stories in Hacker News's own order. Scrolling carries on down the list, as far as Hacker News goes (up to 500 stories). Only the first page counts as unread: 30 stories, or 100 for new ones. If Hacker News can't be reached, you get the stories from the last check. Stories are only stored to keep track of what you've read: one that leaves the page stops being listed or counted as unread, and is deleted a week later.
 
 These feeds start out of All, Today and Unread. Turn on "Show in All, Today and Unread" in the feed's Advanced options to include them.
 

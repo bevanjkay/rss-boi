@@ -13,7 +13,7 @@ import { ArticlePanel } from "./ArticlePanel";
 import { EmptyState, PageHeader } from "./common";
 import { DebugPanel } from "./DebugPanel";
 import { isDialogOpen, isEditableTarget } from "./dom";
-import { isPositionLoaded, toListItem, withEntry } from "./entries";
+import { isPositionLoaded, toListItem, withEntry, withListState, withoutRepeats } from "./entries";
 import { EntryListPanel } from "./EntryList";
 import { getErrorMessage } from "./errors";
 import { getFeedHealth, getFeedLabel } from "./feeds";
@@ -42,6 +42,7 @@ interface ReaderLocationState {
 interface ReadStateTarget {
   feed: { id: string };
   id: string;
+  isDelisted: boolean;
   isRead: boolean;
 }
 
@@ -430,7 +431,7 @@ export function ReaderRoute({
 
       // A ranked page is fetched from its site there and then, which changes
       // the feed's unread count and when it was last updated.
-      if (page.isRanked) {
+      if (page.isRanked && !pageParam) {
         void queryClient.invalidateQueries({
           queryKey: ["subscriptions"],
         });
@@ -460,12 +461,12 @@ export function ReaderRoute({
     staleTime: ARTICLE_STALE_TIME_MS,
   });
   const listedEntries = useMemo(
-    () => entriesQuery.data?.pages.flatMap(page => page.entries) ?? [],
+    () => withoutRepeats(entriesQuery.data?.pages.flatMap(page => page.entries) ?? []),
     [entriesQuery.data],
   );
   const isRanked = entriesQuery.data?.pages[0]?.isRanked ?? false;
   const openArticle = selectedEntryQuery.data;
-  const isOpenArticleReachable = !!openArticle && isPositionLoaded(listedEntries, openArticle, hasNextPage);
+  const isOpenArticleReachable = !!openArticle && (isRanked || isPositionLoaded(listedEntries, openArticle, hasNextPage));
   // Keep the open article in the list after a refresh leaves it out, so the
   // reader's place, and with it previous and next, isn't lost.
   const entries = useMemo(() => {
@@ -491,17 +492,9 @@ export function ReaderRoute({
   );
   // Bulk actions refetch the list but not cached articles, so the list item
   // is the source of truth for read state whenever it is loaded.
-  const selectedListIsRead = selectedListItem?.isRead;
-  const selectedEntry = useMemo(() => {
-    const article = selectedEntryQuery.data;
-
-    if (!article)
-      return null;
-
-    return selectedListIsRead === undefined || selectedListIsRead === article.isRead
-      ? article
-      : { ...article, isRead: selectedListIsRead };
-  }, [selectedEntryQuery.data, selectedListIsRead]);
+  const selectedEntry = useMemo(() => openArticle
+    ? withListState(openArticle, selectedListItem)
+    : null, [openArticle, selectedListItem]);
   const selectedReadState: ReadStateTarget | null = selectedListItem ?? selectedEntry;
   const prefetchEntry = useCallback((entryId: string) => {
     void queryClient.prefetchQuery({
@@ -567,6 +560,9 @@ export function ReaderRoute({
       previous
         ? { ...previous, isRead }
         : previous);
+
+    if (target.isDelisted)
+      return;
 
     queryClient.setQueryData<SubscriptionDto[]>(["subscriptions"], previous =>
       previous?.map(subscription => subscription.feed.id === target.feed.id
