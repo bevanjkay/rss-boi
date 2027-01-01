@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { BoiTile, LoadError } from "./common";
 import { downloadBlob } from "./dom";
 import { getEntryArticleHtml, getEntryFeedLabel, getEntryImageHtml, getEntryLabel, getImageSourcesFromHtml } from "./entries";
+import { EntryComments } from "./EntryComments";
 import { getErrorMessage } from "./errors";
 import { formatDate } from "./format";
 import { ReaderOptionsButton } from "./ReaderOptions";
@@ -328,6 +329,10 @@ export function ArticlePanel({
                     dangerouslySetInnerHTML={{ __html: articleHtml ?? "" }}
                     ref={articleContentRef}
                   />
+
+                  {entry.commentsUrl
+                    ? <EntryComments commentsUrl={entry.commentsUrl} entryId={entry.id} />
+                    : null}
 
                   <footer className="mt-14 space-y-6 border-t border-border pt-6 font-sans text-base">
                     <div className="flex flex-wrap gap-2">

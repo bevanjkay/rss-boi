@@ -3,6 +3,7 @@ import type { Prisma } from "../../db/client.js";
 import {
   createSubscriptionInputSchema,
   feedDebugSchema,
+  getHackerNewsPage,
   subscriptionImportResultSchema,
   subscriptionTransferSchema,
   updateSubscriptionInputSchema,
@@ -31,7 +32,7 @@ async function findOrCreateFeed(input: string, timeoutSeconds: number | null | u
   const url = normalizeFeedUrl(input);
   const known = await prisma.feed.findUnique({
     where: { url },
-    select: { id: true, lastSuccessAt: true },
+    select: { id: true, lastSuccessAt: true, url: true },
   });
 
   // A feed that has worked before is accepted even while its site is down.
@@ -44,7 +45,7 @@ async function findOrCreateFeed(input: string, timeoutSeconds: number | null | u
     where: { url: feedUrl },
     update: {},
     create: { url: feedUrl },
-    select: { id: true },
+    select: { id: true, url: true },
   });
 }
 
@@ -198,7 +199,7 @@ export const subscriptionsModule: FastifyPluginAsync = async (fastify) => {
         userId: request.user!.id,
         feedId: feed.id,
         displayName: input.displayName ?? null,
-        includeInAggregateViews: input.includeInAggregateViews ?? true,
+        includeInAggregateViews: input.includeInAggregateViews ?? !getHackerNewsPage(feed.url),
         overridePollMinutes: input.overridePollMinutes ?? null,
         overrideFetchTimeoutSeconds: input.overrideFetchTimeoutSeconds ?? null,
       },

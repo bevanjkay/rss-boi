@@ -3,6 +3,7 @@ import Parser from "rss-parser";
 const rssParser = new Parser();
 
 interface ParsedItem {
+  "comments"?: string | undefined;
   "content:encoded"?: string | undefined;
   "content"?: string | undefined;
   "contentSnippet"?: string | undefined;
@@ -20,6 +21,8 @@ export interface ParsedFeed {
   description?: string | undefined;
   items: ParsedItem[];
   link?: string | undefined;
+  /** Everything on the page a feed mirrors. Ordinary feeds leave it out. */
+  listedGuids?: string[] | undefined;
   title?: string | undefined;
 }
 

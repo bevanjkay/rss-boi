@@ -365,6 +365,25 @@
   font-size: inherit;
 }
 
+/* Comments sit a step below the article they follow. */
+.prose-article.prose-comment {
+  font-size: calc(var(--reading-size-mobile) * 0.9);
+}
+
+@media (min-width: 640px) {
+  .prose-article.prose-comment {
+    font-size: calc(var(--reading-size) * 0.9);
+  }
+}
+
+.prose-comment p {
+  margin-bottom: 0.8em;
+}
+
+.prose-comment > :last-child {
+  margin-bottom: 0;
+}
+
 /* Motion: quiet, state-carrying transitions. Movement collapses to a fade
    when the reader prefers reduced motion. */
 :root {

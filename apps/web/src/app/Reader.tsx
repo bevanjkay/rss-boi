@@ -414,8 +414,8 @@ export function ReaderRoute({
   const entriesQuery = useInfiniteQuery<EntryListDto, Error, InfiniteData<EntryListDto>, QueryKey, string | undefined>({
     getNextPageParam: lastPage => lastPage.nextCursor ?? undefined,
     initialPageParam: undefined,
-    queryFn: ({ pageParam }) =>
-      api.getEntries({
+    queryFn: async ({ pageParam }) => {
+      const page = await api.getEntries({
         ...(feedId
           ? { feedId }
           : {}),
@@ -426,11 +426,25 @@ export function ReaderRoute({
         ...(pageParam
           ? { cursor: pageParam }
           : {}),
-      }),
+      });
+
+      // A ranked page is fetched from its site there and then, which changes
+      // the feed's unread count and when it was last updated.
+      if (page.isRanked) {
+        void queryClient.invalidateQueries({
+          queryKey: ["subscriptions"],
+        });
+      }
+
+      return page;
+    },
     queryKey: [
       "entries",
       { feedId, mode, ...todayRange },
     ],
+    // Coming back from a story opened in another tab shouldn't reshuffle a
+    // ranked list around the reader's place in it.
+    refetchOnWindowFocus: query => !selectedId || !query.state.data?.pages[0]?.isRanked,
     retry: false,
     // Entries only change when the worker polls, so navigating between feeds
     // should reuse the cached list rather than refetch it immediately.
@@ -449,6 +463,7 @@ export function ReaderRoute({
     () => entriesQuery.data?.pages.flatMap(page => page.entries) ?? [],
     [entriesQuery.data],
   );
+  const isRanked = entriesQuery.data?.pages[0]?.isRanked ?? false;
   const openArticle = selectedEntryQuery.data;
   const isOpenArticleReachable = !!openArticle && isPositionLoaded(listedEntries, openArticle, hasNextPage);
   // Keep the open article in the list after a refresh leaves it out, so the
@@ -459,12 +474,13 @@ export function ReaderRoute({
     const belongsHere = openArticle && entriesQuery.isSuccess && isInRange && (!feedId || openArticle.feed.id === feedId);
 
     return belongsHere && isOpenArticleReachable
-      ? withEntry(listedEntries, toListItem(openArticle))
+      ? withEntry(listedEntries, toListItem(openArticle), { isRanked })
       : listedEntries;
   }, [
     entriesQuery.isSuccess,
     feedId,
     isOpenArticleReachable,
+    isRanked,
     listedEntries,
     openArticle,
     todayRange,

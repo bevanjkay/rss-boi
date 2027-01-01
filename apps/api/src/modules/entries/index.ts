@@ -1,12 +1,15 @@
+import type { EntryListDto, HackerNewsPage } from "@rss-boi/shared";
 import type { FastifyPluginAsync, FastifyReply } from "fastify";
 import type { Prisma } from "../../db/client.js";
 import { Buffer } from "node:buffer";
-import { bulkMarkReadInputSchema, bulkMarkReadResultSchema, entryQuerySchema, undoMarkReadInputSchema } from "@rss-boi/shared";
+import { bulkMarkReadInputSchema, bulkMarkReadResultSchema, entryQuerySchema, getHackerNewsItemId, getHackerNewsPage, undoMarkReadInputSchema } from "@rss-boi/shared";
 import { z } from "zod";
 import { networkPolicy } from "../../config/env.js";
 import { prisma } from "../../db/client.js";
 import { createPdfBuffer, createZipBuffer, getImageExtension, getImageSourcesFromHtml, getPdfImage, getPlainTextFromHtml, getSafeDownloadName } from "../../lib/downloads.js";
 import { getUnreadStateFilter } from "../../lib/entry-filters.js";
+import { refreshHackerNewsFeed } from "../../lib/hacker-news-feed.js";
+import { fetchHackerNewsComments } from "../../lib/hacker-news.js";
 import { entryFeedSelect, serializeEntry, serializeEntryListItem } from "../../lib/serializers.js";
 import { readBytesWithLimit, safeFetch } from "../../lib/ssrf.js";
 import { requireAuth } from "../../middleware/require-auth.js";
@@ -204,6 +207,7 @@ export const entriesModule: FastifyPluginAsync = async (fastify) => {
     author: true,
     summary: true,
     contentHtml: true,
+    commentsUrl: true,
     publishedAt: true,
     feed: {
       select: entryFeedSelect,
@@ -217,6 +221,34 @@ export const entriesModule: FastifyPluginAsync = async (fastify) => {
       },
     },
   } satisfies Prisma.EntrySelect);
+
+  const getLiveHackerNewsList = async (userId: string, feedId: string, page: HackerNewsPage): Promise<EntryListDto> => {
+    const guidHashes = await refreshHackerNewsFeed(feedId, page);
+    const entries = await prisma.entry.findMany({
+      where: {
+        feedId,
+        guidHash: { in: guidHashes },
+      },
+      select: {
+        ...getEntrySelect(userId),
+        guidHash: true,
+      },
+    });
+    const entryByGuidHash = new Map(entries.map(entry => [entry.guidHash, entry]));
+
+    return {
+      entries: guidHashes.flatMap((guidHash) => {
+        const entry = entryByGuidHash.get(guidHash);
+        return entry
+          ? [
+              serializeEntryListItem(entry),
+            ]
+          : [];
+      }),
+      isRanked: true,
+      nextCursor: null,
+    };
+  };
 
   const getEntryWhereForUser = (userId: string, id: string) => ({
     id,
@@ -313,19 +345,38 @@ export const entriesModule: FastifyPluginAsync = async (fastify) => {
     const query = entryQuerySchema.parse(request.query);
 
     if (query.feedId) {
-      const hasSubscription = await prisma.subscription.findFirst({
+      const subscription = await prisma.subscription.findFirst({
         where: {
           feedId: query.feedId,
           userId: request.user!.id,
         },
+        select: {
+          enabled: true,
+          feed: {
+            select: { url: true },
+          },
+        },
       });
 
-      if (!hasSubscription)
+      if (!subscription)
         return reply.code(404).send({ message: "Feed not found." });
+
+      const hackerNewsPage = getHackerNewsPage(subscription.feed.url);
+      const isWholeFeed = query.status === "all" && !query.cursor && !query.publishedAfter && !query.publishedBefore;
+
+      if (hackerNewsPage && subscription.enabled && isWholeFeed) {
+        try {
+          return await getLiveHackerNewsList(request.user!.id, query.feedId, hackerNewsPage);
+        }
+        catch (error) {
+          request.log.warn(error, "Couldn't load Hacker News, so listing the stories saved last time");
+        }
+      }
     }
 
     const filters: Prisma.EntryWhereInput[] = [
       {
+        delistedAt: null,
         feed: {
           subscriptions: getSubscriptionScopeFilter(request.user!.id, { aggregateOnly: !query.feedId }),
         },
@@ -365,6 +416,7 @@ export const entriesModule: FastifyPluginAsync = async (fastify) => {
 
     return {
       entries: page.map(entry => serializeEntryListItem(entry)),
+      isRanked: false,
       nextCursor: hasMore && lastEntry
         ? encodeEntryCursor(lastEntry)
         : null,
@@ -471,6 +523,27 @@ export const entriesModule: FastifyPluginAsync = async (fastify) => {
       return reply.code(404).send({ message: "Entry not found." });
 
     return serializeEntry(entry);
+  });
+
+  fastify.get("/entries/:id/comments", { preHandler: requireAuth }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+
+    const entry = await prisma.entry.findFirst({
+      where: getEntryWhereForUser(request.user!.id, id),
+      select: {
+        commentsUrl: true,
+      },
+    });
+
+    if (!entry)
+      return reply.code(404).send({ message: "Entry not found." });
+
+    const itemId = getHackerNewsItemId(entry.commentsUrl ?? "");
+
+    if (itemId === null)
+      return reply.code(404).send({ message: "This post has no comments to load." });
+
+    return fetchHackerNewsComments(itemId, { policy: networkPolicy });
   });
 
   fastify.get("/entries/:id/images.zip", { preHandler: requireAuth }, async (request, reply) => {

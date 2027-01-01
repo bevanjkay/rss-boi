@@ -118,6 +118,7 @@ export async function upsertFeedContent(feedId: string, parsedFeed: ParsedFeed):
       const stableId = item.guid ?? item.id ?? item.link ?? `${item.title ?? "untitled"}-${item.pubDate ?? ""}`;
       const guidHash = computeGuidHash(stableId);
       const link = safeSanitizeUrl(item.link) ?? feedSiteUrl;
+      const commentsUrl = safeSanitizeUrl(item.comments);
       const publishedAt = parsePublishedAt(item);
       const contentHtml = getEntryContentHtml(item);
       const summary = sanitizeFeedHtml(item.contentSnippet ?? item.summary ?? null);
@@ -134,6 +135,7 @@ export async function upsertFeedContent(feedId: string, parsedFeed: ParsedFeed):
           author: item.creator ?? null,
           summary,
           contentHtml,
+          commentsUrl,
           publishedAt,
           url: link,
         },
@@ -145,6 +147,7 @@ export async function upsertFeedContent(feedId: string, parsedFeed: ParsedFeed):
           author: item.creator ?? null,
           summary,
           contentHtml,
+          commentsUrl,
           publishedAt,
         },
       });

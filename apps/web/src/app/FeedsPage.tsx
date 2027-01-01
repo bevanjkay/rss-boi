@@ -1,4 +1,5 @@
 import type { SubscriptionDto, SubscriptionTransferDto } from "@rss-boi/shared";
+import { getHackerNewsPage } from "@rss-boi/shared/hacker-news";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, Clock, Download, RefreshCw, Rss, Search, Upload } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
@@ -36,7 +37,9 @@ function SubscriptionForm({
   const [address, setAddress] = useState(subscription?.feed.url ?? "");
   const [hasInvalidAddress, setHasInvalidAddress] = useState(false);
   const [displayName, setDisplayName] = useState(subscription?.displayName ?? "");
-  const [includeInAggregateViews, setIncludeInAggregateViews] = useState(subscription?.includeInAggregateViews ?? true);
+  const [chosenIncludeInAggregateViews, setIncludeInAggregateViews] = useState(subscription?.includeInAggregateViews ?? null);
+  // Hacker News alone would bury everything else, so it starts on its own page.
+  const includeInAggregateViews = chosenIncludeInAggregateViews ?? !getHackerNewsPage(normalizeAddress(address) ?? "");
   const [overridePollMinutes, setOverridePollMinutes] = useState<number | "">(subscription?.overridePollMinutes ?? "");
   const [overrideFetchTimeoutSeconds, setOverrideFetchTimeoutSeconds] = useState<number | "">(subscription?.overrideFetchTimeoutSeconds ?? "");
   const hasAdvancedOverrides = !!subscription
@@ -64,7 +67,7 @@ function SubscriptionForm({
       if (!subscription) {
         setAddress("");
         setDisplayName("");
-        setIncludeInAggregateViews(true);
+        setIncludeInAggregateViews(null);
         setOverridePollMinutes("");
         setOverrideFetchTimeoutSeconds("");
       }

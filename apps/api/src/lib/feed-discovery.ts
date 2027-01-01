@@ -1,4 +1,5 @@
 import type { NetworkPolicy } from "./ssrf.js";
+import { getHackerNewsPage, getHackerNewsPageUrl } from "@rss-boi/shared";
 import { decodeHtmlEntities } from "./downloads.js";
 import { HttpError } from "./errors.js";
 import { PrivateAddressError, readBytesWithLimit, safeFetch } from "./ssrf.js";
@@ -156,6 +157,13 @@ function getLinkedFeeds({ body, url }: FetchedDocument) {
  * there is nothing to subscribe to.
  */
 export async function resolveFeedUrl(url: string, options: DiscoveryOptions): Promise<string> {
+  const hackerNewsPage = getHackerNewsPage(url);
+
+  // The worker builds these feeds itself. The page only links to an RSS feed
+  // of the front page, whichever page it is.
+  if (hackerNewsPage)
+    return getHackerNewsPageUrl(hackerNewsPage);
+
   const document = await fetchDocument(url, options);
 
   if (isFeed(document))

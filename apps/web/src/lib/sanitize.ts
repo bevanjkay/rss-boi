@@ -70,3 +70,17 @@ export function sanitizeArticleHtml(html: string): string {
     ADD_TAGS: ["iframe"],
   });
 }
+
+/** As above, for comments: only the formatting Hacker News offers the people writing them. */
+export function sanitizeCommentHtml(html: string): string {
+  return DOMPurify.sanitize(html, {
+    ALLOWED_ATTR: ["href"],
+    ALLOWED_TAGS: [
+      "a",
+      "code",
+      "i",
+      "p",
+      "pre",
+    ],
+  });
+}

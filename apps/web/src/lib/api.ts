@@ -2,6 +2,7 @@ import type {
   AuthSession,
   BulkMarkReadInput,
   BulkMarkReadResult,
+  EntryCommentsDto,
   EntryDto,
   EntryListDto,
   FeedDebugDto,
@@ -127,6 +128,7 @@ export const api = {
       method: "DELETE",
     }),
   getEntry: (id: string) => request<EntryDto>(`/api/entries/${id}`),
+  getEntryComments: (id: string) => request<EntryCommentsDto>(`/api/entries/${id}/comments`),
   downloadEntryImagesZip: (id: string, imageSources: string[]) =>
     requestDownload(`/api/entries/${id}/images.zip`, {
       body: JSON.stringify({ imageSources }),
