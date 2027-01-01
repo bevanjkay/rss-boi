@@ -1,8 +1,11 @@
 import type { Prisma } from "../../../prisma/generated/client/index.js";
+import type { ParsedFeed } from "./poller/parse-feed.js";
 import process from "node:process";
+import { getHackerNewsPage, parseHackerNewsStories } from "@rss-boi/shared";
 import pino from "pino";
 import { env, networkPolicy } from "./config.js";
 import { prisma } from "./db.js";
+import { delistMissingEntries } from "./poller/delist-entries.js";
 import { fetchFeed, readFeedBody } from "./poller/fetch-feed.js";
 import { parseFeed } from "./poller/parse-feed.js";
 import { computeEffectiveFetchTimeout, computeEffectiveInterval, getDueFeeds, setNextFetch } from "./poller/scheduler.js";
@@ -95,7 +98,10 @@ async function processFeed(feedId: string) {
     if (!response.ok)
       throw new Error(`Unexpected response ${response.status}`);
 
-    const parsed = await parseFeed(rawBody, responseContentType);
+    const hackerNewsPage = getHackerNewsPage(feed.url);
+    const parsed: ParsedFeed = hackerNewsPage
+      ? parseHackerNewsStories(JSON.parse(rawBody), hackerNewsPage)
+      : await parseFeed(rawBody, responseContentType);
     logger.info({ feedId: feed.id, itemCount: parsed.items.length, responseStatus }, "Feed parsed successfully");
 
     if (parsed.items.length === 0) {
@@ -124,6 +130,11 @@ async function processFeed(feedId: string) {
     }
 
     const upsertResult = await upsertFeedContent(feed.id, parsed);
+
+    if (parsed.listedGuids) {
+      const deleted = await delistMissingEntries(feed.id, parsed.listedGuids);
+      logger.debug({ deleted, feedId: feed.id }, "Cleared stories that left the page a week ago");
+    }
 
     const fetchedAt = new Date();
     const feedUpdate: Prisma.FeedUpdateInput = {

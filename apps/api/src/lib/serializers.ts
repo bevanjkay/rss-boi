@@ -1,5 +1,6 @@
 import type { EntryDto, EntryListItemDto, SubscriptionDto, UserDto } from "@rss-boi/shared";
 import type { Entry, Prisma, Subscription, User } from "../../../../prisma/generated/client/index.js";
+import { getHackerNewsItemId } from "@rss-boi/shared";
 import { getPlainTextFromHtml } from "./downloads.js";
 
 const ENTRY_PREVIEW_MAX_LENGTH = 280;
@@ -30,7 +31,7 @@ type EntryFeedRecord = Prisma.FeedGetPayload<{ select: typeof entryFeedSelect }>
 
 type EntryBaseDto = Omit<EntryListItemDto, "preview">;
 
-type SerializableEntry = Pick<Entry, "author" | "contentHtml" | "id" | "publishedAt" | "summary" | "title" | "url"> & {
+type SerializableEntry = Pick<Entry, "author" | "commentsUrl" | "contentHtml" | "id" | "publishedAt" | "summary" | "title" | "url"> & {
   feed: EntryFeedRecord;
   entryStates: Array<{
     isRead: boolean;
@@ -124,5 +125,8 @@ export function serializeEntry(entry: SerializableEntry): EntryDto {
     ...serializeEntryBase(entry),
     summary: entry.summary,
     contentHtml: entry.contentHtml,
+    commentsUrl: entry.commentsUrl && getHackerNewsItemId(entry.commentsUrl) !== null
+      ? entry.commentsUrl
+      : null,
   };
 }

@@ -43,6 +43,10 @@ it("breaks ties on id, newest id first", () => {
   assert.deepEqual(ids(withEntry([c, a], entry("b", middle.publishedAt))), ["c", "b", "a"]);
 });
 
+it("puts an open story that has dropped off a ranked page at the bottom", () => {
+  assert.deepEqual(ids(withEntry([oldest, middle], newest, { isRanked: true })), ["oldest", "middle", "newest"]);
+});
+
 it("leaves the list alone when the article is already in it", () => {
   const list = [newest, middle];
   assert.equal(withEntry(list, middle), list);

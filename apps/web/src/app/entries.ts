@@ -78,13 +78,16 @@ export function isPositionLoaded(entries: EntryListItemDto[], entry: Pick<EntryD
 /**
  * The list with the open article in its place. Unread stops including an
  * article once it is read, and a restored link can point past the first page,
- * but previous and next still need to know where the reader is.
+ * but previous and next still need to know where the reader is. A story missing
+ * from a ranked list has dropped off the bottom of it.
  */
-export function withEntry(entries: EntryListItemDto[], entry: EntryListItemDto) {
+export function withEntry(entries: EntryListItemDto[], entry: EntryListItemDto, { isRanked = false } = {}) {
   if (entries.some(item => item.id === entry.id))
     return entries;
 
-  const index = entries.findIndex(item => compareEntries(entry, item) < 0);
+  const index = isRanked
+    ? -1
+    : entries.findIndex(item => compareEntries(entry, item) < 0);
   return index === -1
     ? [...entries, entry]
     : [

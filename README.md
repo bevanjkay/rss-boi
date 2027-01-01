@@ -81,6 +81,20 @@ Each comma-separated entry is an IP, an IPv4 CIDR range, or a hostname, with an 
 
 `ALLOW_PRIVATE_NETWORK=true` disables the check entirely, including for images embedded in feed content. Prefer `ALLOW_PRIVATE_HOSTS`.
 
+### Hacker News
+
+Add one of these addresses to follow that page as a feed:
+
+- `news.ycombinator.com`: the front page
+- `news.ycombinator.com/newest`: new stories
+- `news.ycombinator.com/show`: Show HN
+
+Opening the feed fetches the page there and then and lists its stories in Hacker News's own order. If Hacker News can't be reached, you get the stories from the last check. Stories are only stored to keep track of what you've read: one that leaves the page stops being listed or counted as unread, and is deleted a week later.
+
+These feeds start out of All, Today and Unread. Turn on "Show in All, Today and Unread" in the feed's Advanced options to include them.
+
+Opening a story loads its current comments beneath it. Stories from other feeds of Hacker News, such as its own RSS feed or hnrss.org, get their comments too. The worker and the API fetch from `hacker-news.firebaseio.com` and `hn.algolia.com`; readers' browsers contact neither.
+
 ### Google Fonts
 
 Reading settings can use any Google Font. The API fetches each family once, stores it in PostgreSQL and serves it from your own server, so readers' browsers never contact Google. Setting `GOOGLE_FONTS_API_KEY` uses the official Google Fonts Developer API for the font list; without it, the API uses the list fonts.google.com loads, which needs no key but is undocumented.

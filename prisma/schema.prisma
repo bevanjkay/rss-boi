@@ -101,8 +101,10 @@ model Entry {
   author      String?
   summary     String?
   contentHtml String?          @map("content_html")
+  commentsUrl String?          @map("comments_url")
   publishedAt DateTime?        @map("published_at")
   fetchedAt   DateTime         @default(now()) @map("fetched_at")
+  delistedAt  DateTime?        @map("delisted_at")
   feed        Feed             @relation(fields: [feedId], references: [id], onDelete: Cascade)
   entryStates UserEntryState[]
 

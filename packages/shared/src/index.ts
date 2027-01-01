@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+export * from "./hacker-news.js";
+
 export const pollingIntervalSchema = z.number().int().min(5).max(1440);
 export const fetchTimeoutSecondsSchema = z.number().int().min(5).max(60);
 export const emailSchema = z.email().trim().toLowerCase();
@@ -214,10 +216,30 @@ export const entryListItemSchema = entryBaseSchema.extend({
 export const entrySchema = entryBaseSchema.extend({
   summary: z.string().nullable(),
   contentHtml: z.string().nullable(),
+  // Only set when the entry's comments can be loaded to read in the app.
+  commentsUrl: z.string().nullable(),
+});
+
+// `html` is null for a deleted comment that still has replies.
+export const commentSchema = z.object({
+  id: z.number().int(),
+  author: z.string().nullable(),
+  html: z.string().nullable(),
+  publishedAt: z.string(),
+  get replies() {
+    return z.array(commentSchema);
+  },
+});
+
+export const entryCommentsSchema = z.object({
+  comments: z.array(commentSchema),
+  count: z.number().int(),
 });
 
 export const entryListSchema = z.object({
   entries: z.array(entryListItemSchema),
+  // Whether the entries are in the site's own order rather than newest first.
+  isRanked: z.boolean(),
   nextCursor: z.string().nullable(),
 });
 
@@ -246,6 +268,8 @@ export type FeedDebugDto = z.infer<typeof feedDebugSchema>;
 export type EntryDto = z.infer<typeof entrySchema>;
 export type EntryListItemDto = z.infer<typeof entryListItemSchema>;
 export type EntryListDto = z.infer<typeof entryListSchema>;
+export type CommentDto = z.infer<typeof commentSchema>;
+export type EntryCommentsDto = z.infer<typeof entryCommentsSchema>;
 export type SettingsDto = z.infer<typeof settingsSchema>;
 export type ReadingPreferences = z.infer<typeof readingPreferencesSchema>;
 export type CustomTheme = z.infer<typeof customThemeSchema>;
