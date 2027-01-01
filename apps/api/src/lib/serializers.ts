@@ -31,7 +31,7 @@ type EntryFeedRecord = Prisma.FeedGetPayload<{ select: typeof entryFeedSelect }>
 
 type EntryBaseDto = Omit<EntryListItemDto, "preview">;
 
-type SerializableEntry = Pick<Entry, "author" | "commentsUrl" | "contentHtml" | "id" | "publishedAt" | "summary" | "title" | "url"> & {
+type SerializableEntry = Pick<Entry, "author" | "commentsUrl" | "contentHtml" | "delistedAt" | "id" | "publishedAt" | "summary" | "title" | "url"> & {
   feed: EntryFeedRecord;
   entryStates: Array<{
     isRead: boolean;
@@ -84,6 +84,7 @@ function serializeEntryBase(entry: SerializableEntry): EntryBaseDto {
     url: entry.url ?? entry.feed.siteUrl ?? null,
     author: entry.author,
     publishedAt: entry.publishedAt?.toISOString() ?? null,
+    isDelisted: entry.delistedAt !== null,
     isRead: entry.entryStates[0]?.isRead ?? false,
     feed: {
       id: entry.feed.id,

@@ -42,6 +42,10 @@ export function getHackerNewsPageUrl(page: HackerNewsPage): string {
   return `https://${HACKER_NEWS_HOST}/${page}`;
 }
 
+export function getHackerNewsPageTitle(page: HackerNewsPage): string {
+  return PAGES[page].title;
+}
+
 /** The id in a Hacker News discussion address, or null when the address is anything else. */
 export function getHackerNewsItemId(address: string): number | null {
   const url = parseHackerNewsUrl(address);
@@ -138,6 +142,6 @@ export function parseHackerNewsStories({ hits, listedIds }: HackerNewsStories & 
     link: getHackerNewsPageUrl(page),
     // Includes any story whose details Algolia left out.
     listedGuids: listedIds.slice(0, PAGES[page].storyCount).map(getHackerNewsItemUrl),
-    title: PAGES[page].title,
+    title: getHackerNewsPageTitle(page),
   };
 }

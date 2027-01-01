@@ -4,6 +4,7 @@ import {
   createSubscriptionInputSchema,
   feedDebugSchema,
   getHackerNewsPage,
+  getHackerNewsPageTitle,
   subscriptionImportResultSchema,
   subscriptionTransferSchema,
   updateSubscriptionInputSchema,
@@ -40,11 +41,16 @@ async function findOrCreateFeed(input: string, timeoutSeconds: number | null | u
     return known;
 
   const feedUrl = normalizeFeedUrl(await resolveFeedUrl(url, { policy: networkPolicy, timeoutSeconds }));
+  const hackerNewsPage = getHackerNewsPage(feedUrl);
 
   return prisma.feed.upsert({
     where: { url: feedUrl },
     update: {},
-    create: { url: feedUrl },
+    create: {
+      // Known before the first check, so the sidebar never shows its address.
+      title: hackerNewsPage && getHackerNewsPageTitle(hackerNewsPage),
+      url: feedUrl,
+    },
     select: { id: true, url: true },
   });
 }

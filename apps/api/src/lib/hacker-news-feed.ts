@@ -12,20 +12,11 @@ function computeGuidHash(guid: string) {
 /**
  * Bring a feed's stored stories in line with the page as it is now, so they can
  * be opened and keep their read state. Returns their guid hashes in the page's
- * order.
+ * order, and where the next ones start.
  */
-export async function refreshHackerNewsFeed(feedId: string, page: HackerNewsPage): Promise<string[]> {
-  const { fetchedAt, items, link, listedGuids, title } = await getHackerNewsStories(page, { policy: networkPolicy });
+export async function refreshHackerNewsFeed(feedId: string, page: HackerNewsPage, offset: number) {
+  const { fetchedAt, items, link, listedGuids, nextOffset, title } = await getHackerNewsStories(page, { offset, policy: networkPolicy });
   const guidHashes = listedGuids.map(computeGuidHash);
-  const { lastSuccessAt } = await prisma.feed.findUniqueOrThrow({
-    where: { id: feedId },
-    select: { lastSuccessAt: true },
-  });
-
-  // A shared fetch can be up to a minute old. Don't undo a newer one with it.
-  if (lastSuccessAt && lastSuccessAt >= fetchedAt)
-    return guidHashes;
-
   const stories = items.map(item => ({
     author: item.creator ?? null,
     commentsUrl: item.comments,
@@ -40,6 +31,36 @@ export async function refreshHackerNewsFeed(feedId: string, page: HackerNewsPage
     title: item.title ?? null,
     url: item.link,
   }));
+
+  // Further down than the feed follows. Kept the way stories that have left the
+  // page are: they can be read, but don't count as unread and go in a week.
+  if (offset > 0) {
+    await prisma.$transaction([
+      prisma.entry.createMany({
+        data: stories.map(story => ({ ...story, delistedAt: fetchedAt })),
+        skipDuplicates: true,
+      }),
+      prisma.entry.updateMany({
+        where: {
+          delistedAt: { lt: fetchedAt },
+          feedId,
+          guidHash: { in: guidHashes },
+        },
+        data: { delistedAt: fetchedAt },
+      }),
+    ]);
+
+    return { guidHashes, nextOffset };
+  }
+
+  const { lastSuccessAt } = await prisma.feed.findUniqueOrThrow({
+    where: { id: feedId },
+    select: { lastSuccessAt: true },
+  });
+
+  // A shared fetch can be up to a minute old. Don't undo a newer one with it.
+  if (lastSuccessAt && lastSuccessAt >= fetchedAt)
+    return { guidHashes, nextOffset };
 
   await prisma.$transaction([
     prisma.entry.createMany({ data: stories, skipDuplicates: true }),
@@ -72,5 +93,5 @@ export async function refreshHackerNewsFeed(feedId: string, page: HackerNewsPage
     }),
   ]);
 
-  return guidHashes;
+  return { guidHashes, nextOffset };
 }

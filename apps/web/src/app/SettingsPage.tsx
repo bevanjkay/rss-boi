@@ -12,6 +12,7 @@ import { useAppearance } from "./appearance-context";
 import { OptionGroup } from "./appearance-controls";
 import { BadgeSetupNotice } from "./BadgeSetup";
 import { FormError, LoadError, PageHeader } from "./common";
+import { HackerNewsSettingsCard } from "./HackerNewsSettings";
 import { KeyboardShortcutsToggle } from "./KeyboardShortcuts";
 import { ReadingSettingsCard, ThemeSettingsCard } from "./ReadingSettings";
 import { SaveStatus } from "./SaveStatus";
@@ -134,6 +135,8 @@ export default function SettingsPage({
             </form>
           </CardContent>
         </Card>
+
+        <HackerNewsSettingsCard />
 
         <ReadingSettingsCard />
         <ThemeSettingsCard />

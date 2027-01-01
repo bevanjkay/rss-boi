@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, it, mock } from "node:test";
 import { resolveFeedUrl } from "../src/lib/feed-discovery.js";
-import { fetchHackerNewsComments, getHackerNewsStories, parseHackerNewsComments } from "../src/lib/hacker-news.js";
+import { decodeRankedCursor, encodeRankedCursor, fetchHackerNewsComments, getHackerNewsStories, parseHackerNewsComments } from "../src/lib/hacker-news.js";
 import { createNetworkPolicy } from "../src/lib/ssrf.js";
 
 const policy = createNetworkPolicy({ allowPrivate: true });
@@ -158,4 +158,51 @@ it("tries again after a page couldn't be fetched", async () => {
   mockStories();
 
   assert.equal((await getHackerNewsStories("newest", { policy })).items.length, 2);
+});
+
+function mockLongList(length: number) {
+  return mock.method(globalThis, "fetch", async (input: string) => Response.json(input.includes("firebaseio")
+    ? Array.from({ length }, (_, index) => index + 1)
+    : {
+        hits: [
+          ...new URL(input).searchParams.get("tags")!.matchAll(/story_(\d+)/g),
+        ].map(([, id]) => ({ objectID: id, title: id })),
+      }));
+}
+
+it("carries on down the page from where the last one stopped", async () => {
+  mockLongList(70);
+  const last = await getHackerNewsStories("news", { offset: 60, policy });
+  const middle = await getHackerNewsStories("news", { offset: 30, policy });
+
+  assert.deepEqual([middle.items[0]!.title, middle.items.length, middle.nextOffset], ["31", 30, 60]);
+  assert.deepEqual([last.items[0]!.title, last.items.length, last.nextOffset], ["61", 10, null]);
+});
+
+it("ends the list when it has shrunk past where the last page stopped", async () => {
+  mockLongList(70);
+  const { items, nextOffset } = await getHackerNewsStories("news", { offset: 90, policy });
+  assert.deepEqual({ items, nextOffset }, { items: [], nextOffset: null });
+});
+
+it("ends the list when only job ads are left on it", async () => {
+  mock.method(globalThis, "fetch", async (input: string) => Response.json(input.includes("firebaseio")
+    ? Array.from({ length: 121 }, (_, index) => index + 1)
+    : { hits: [] }));
+  const { items, nextOffset } = await getHackerNewsStories("news", { offset: 120, policy });
+  assert.deepEqual({ items, nextOffset }, { items: [], nextOffset: null });
+});
+
+it("reads back only the cursors it makes for ranked pages", () => {
+  assert.equal(decodeRankedCursor(encodeRankedCursor(30)), 30);
+
+  for (const cursor of [
+    "",
+    "rank:0",
+    "rank:-30",
+    "rank:1e3",
+    "rank:9999",
+    "MTcwMDpjbG9uZw",
+  ])
+    assert.equal(decodeRankedCursor(cursor), null);
 });
